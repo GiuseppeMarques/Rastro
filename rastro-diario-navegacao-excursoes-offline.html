@@ -502,6 +502,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
   <div class="scr" id="scr-mapa">
     <div style="padding:10px 14px 6px;display:flex;gap:6px;flex-wrap:wrap;">
       <div class="tile-chip on" id="tc-sc" style="display:none;">📦 Mapa SC</div>
+      <div class="tile-chip" id="tc-rel" onclick="relToggle()">🏔️ Relevo</div>
       <div class="tile-chip" onclick="abrirMapaOffline()" style="margin-left:auto;">📥 Mapa de SC</div>
     </div>
     <div style="padding:0 14px 6px;display:flex;gap:6px;flex-wrap:wrap;" id="mapaEscopoRow">
@@ -541,6 +542,18 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
           <button class="btn btn-pri" style="margin-bottom:8px" onclick="scBaixarSite()">⬇️ Baixar mapa de SC pronto (Wi-Fi, ~80 MB)</button>
           <button class="btn btn-pri" onclick="document.getElementById('scInput').click()">⬆️ Importar mapa de SC (.pmtiles)</button>
           <button class="btn btn-ghost" id="scRemoverBtn" style="display:none;margin-top:8px;color:var(--red);border-color:var(--red);" onclick="scRemover()">🗑️ Remover mapa de SC deste aparelho</button>
+        </div>
+        <div style="background:var(--bg);border-radius:10px;padding:10px 12px;margin-bottom:14px;">
+          <div style="font-size:.85rem;font-weight:800;margin-bottom:6px;">🏔️ Relevo de Santa Catarina (opcional)</div>
+          <div id="relStatus" style="font-size:.78rem;color:var(--t2);margin-bottom:8px;"></div>
+          <input type="file" id="relInput" accept=".pmtiles" style="display:none" onchange="relImportar(this)">
+          <button class="btn btn-pri" onclick="document.getElementById('relInput').click()">⬆️ Importar relevo de SC (.pmtiles)</button>
+          <button class="btn btn-ghost" id="relRemoverBtn" style="display:none;margin-top:8px;color:var(--red);border-color:var(--red);" onclick="relRemover()">🗑️ Remover relevo deste aparelho</button>
+          <details style="margin-top:10px;font-size:.76rem;color:var(--t2);"><summary style="cursor:pointer;font-weight:700;">Como gerar o arquivo do relevo (no computador)</summary>
+            <div style="margin-top:6px;line-height:1.5;">Instale o programa <b>pmtiles</b> (github.com/protomaps/go-pmtiles/releases) e rode, no terminal, em uma linha:<br>
+            <code style="user-select:all;word-break:break-all;">pmtiles extract https://r2-public.protomaps.com/protomaps-sample-datasets/terrarium-z12.pmtiles relevo-sc.pmtiles --bbox=-53.9,-29.4,-48.3,-25.9</code><br>
+            Passe o arquivo <b>relevo-sc.pmtiles</b> para o celular e use "Importar". O relevo aparece como sombreado sobre o mapa e funciona sem internet.</div>
+          </details>
         </div>
       </div>
     </div>
@@ -1389,7 +1402,7 @@ function selecionarRaio(r){
   atualizarPreviewRegiao();
 }
 function abrirMapaOffline(){
-  renderScStatus();
+  renderScStatus();renderRelStatus();
   abrirModal('ovMapaOffline');
 }
 function fecharMapaOffline(){fecharModal('ovMapaOffline');}
@@ -1612,6 +1625,135 @@ function scCamadaVetorial(){
 // ao abrir o app: se o mapa de SC está no aparelho, ele vira o mapa padrão
 try{scGet().then(function(rec){if(rec){scAtual=rec;renderScStatus();if(_map)setTile('sc');else tileAtual='sc';}else renderScStatus();}).catch(function(){});}catch(_){}
 
+
+// ══ RELEVO DE SANTA CATARINA OFFLINE (opcional) ══════════════════════════════
+// Arquivo .pmtiles de elevação (formato Terrarium, PNG). O app calcula o sombreado do relevo no
+// próprio aparelho e o põe sobre o mapa de SC (efeito "multiplicar", só escurece as encostas).
+// Guardado no mesmo banco do mapa de SC, na chave 'relevo'. Sem internet, em qualquer zoom.
+var relAtual=null,_relCamada=null,_relOn=false,_relPM=null;
+try{_relOn=localStorage.getItem('rastro_relevo_on')==='1';}catch(_){}
+function relGet(){return scDB().then(function(d){return new Promise(function(res,rej){var q=d.transaction('arq').objectStore('arq').get('relevo');q.onsuccess=function(){res(q.result||null);};q.onerror=function(){rej(q.error);};});});}
+function relPut(rec){return scDB().then(function(d){return new Promise(function(res,rej){var t=d.transaction('arq','readwrite');t.objectStore('arq').put(rec,'relevo');t.oncomplete=function(){res();};t.onerror=function(){rej(t.error);};t.onabort=function(){rej(t.error);};});});}
+function relDel(){return scDB().then(function(d){return new Promise(function(res,rej){var t=d.transaction('arq','readwrite');t.objectStore('arq').delete('relevo');t.oncomplete=function(){res();};t.onerror=function(){rej(t.error);};});});}
+function renderRelStatus(){
+  var el=document.getElementById('relStatus'),bt=document.getElementById('relRemoverBtn'),ch=document.getElementById('tc-rel');
+  if(ch)ch.classList.toggle('on',!!(_relOn&&relAtual));
+  if(!el)return;
+  if(!relAtual){
+    el.innerHTML='Nenhum relevo neste aparelho. Gere o arquivo no computador (instruções abaixo) e importe aqui.';
+    if(bt)bt.style.display='none';
+  }else{
+    el.innerHTML='✅ <b>Relevo instalado</b> (funciona sem internet)<br>'+escH(relAtual.nome||'')+' · '+scTamanhoTxt(relAtual.tamanho||0)+' · zoom até '+(relAtual.maxZoom||'?')+'<br>Ligue e desligue no botão 🏔️ Relevo do mapa.';
+    if(bt)bt.style.display='';
+  }
+}
+function relFonte(){
+  if(!relAtual||typeof pmtiles==='undefined')return null;
+  if(_relPM&&_relPM._rec===relAtual)return _relPM;
+  var blob=relAtual.blob;
+  var fonte={getKey:function(){return 'relevo-local';},getBytes:function(off,len){return blob.slice(off,off+len).arrayBuffer().then(function(b){return{data:b};});}};
+  _relPM=new pmtiles.PMTiles(fonte);_relPM._rec=relAtual;return _relPM;
+}
+var _relCache=new Map();
+function relSombrear(rgba,w,h,celM){
+  // sombreado (método de Horn): luz vinda de noroeste (315°), altura 45°, relevo levemente exagerado
+  var out=new Uint8ClampedArray(w*h*4),el=new Float32Array(w*h),i,x,y;
+  for(i=0;i<w*h;i++)el[i]=rgba[i*4]*256+rgba[i*4+1]+rgba[i*4+2]/256-32768;
+  var zen=Math.PI/4,azm=((360-315+90)%360)*Math.PI/180,zf=1.6,cz=Math.cos(zen),sz=Math.sin(zen);
+  function E(xx,yy){xx=xx<0?0:xx>=w?w-1:xx;yy=yy<0?0:yy>=h?h-1:yy;return el[yy*w+xx];}
+  for(y=0;y<h;y++)for(x=0;x<w;x++){
+    var a=E(x-1,y-1),b=E(x,y-1),c=E(x+1,y-1),d=E(x-1,y),f=E(x+1,y),g=E(x-1,y+1),hh=E(x,y+1),ii=E(x+1,y+1);
+    var dx=((c+2*f+ii)-(a+2*d+g))/(8*celM),dy=((g+2*hh+ii)-(a+2*b+c))/(8*celM);
+    var sl=Math.atan(zf*Math.sqrt(dx*dx+dy*dy)),asp=(dx!==0)?Math.atan2(dy,-dx):(dy>0?Math.PI/2:(dy<0?1.5*Math.PI:0));
+    var hs=cz*Math.cos(sl)+sz*Math.sin(sl)*Math.cos(azm-asp);
+    var v=Math.max(0,Math.min(255,Math.round(255*hs/cz)));
+    var o=(y*w+x)*4;out[o]=out[o+1]=out[o+2]=v;out[o+3]=255;
+  }
+  return out;
+}
+function relTileSombreado(pm,z,x,y){
+  var k=z+'/'+x+'/'+y;
+  if(_relCache.has(k))return _relCache.get(k);
+  var p=pm.getZxy(z,x,y).then(function(r){
+    if(!r||!r.data)return null;
+    return createImageBitmap(new Blob([r.data])).then(function(bm){
+      var w=bm.width,h=bm.height,cv=document.createElement('canvas');cv.width=w;cv.height=h;
+      var cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(bm,0,0);
+      var im=cx.getImageData(0,0,w,h);
+      var n=Math.pow(2,z),lat=Math.atan(Math.sinh(Math.PI*(1-2*(y+0.5)/n)))*180/Math.PI;
+      var cel=156543.03392*Math.cos(lat*Math.PI/180)/n/(w/256);
+      var sh=relSombrear(im.data,w,h,cel);
+      cx.putImageData(new ImageData(sh,w,h),0,0);
+      return cv;
+    });
+  }).catch(function(){return null;});
+  _relCache.set(k,p);
+  if(_relCache.size>80){_relCache.delete(_relCache.keys().next().value);}
+  return p;
+}
+function relCriarCamada(){
+  if(typeof L==='undefined')return null;
+  var Rel=L.GridLayer.extend({
+    createTile:function(coords,done){
+      var cv=document.createElement('canvas');cv.width=cv.height=256;
+      var pm=relFonte();
+      if(!pm){done(null,cv);return cv;}
+      var maxZ=relAtual.maxZoom||12,z=coords.z,dz=Math.max(0,z-maxZ);
+      var zz=z-dz,xx=coords.x>>dz,yy=coords.y>>dz;
+      if(z<(relAtual.minZoom||0)){done(null,cv);return cv;}
+      relTileSombreado(pm,zz,xx,yy).then(function(src){
+        if(src){
+          var cx=cv.getContext('2d');cx.imageSmoothingEnabled=true;
+          if(dz===0)cx.drawImage(src,0,0,256,256);
+          else{var m=Math.pow(2,dz),sw=src.width/m,sx=(coords.x-xx*m)*sw,sy=(coords.y-yy*m)*sw;cx.drawImage(src,sx,sy,sw,sw,0,0,256,256);}
+        }
+        done(null,cv);
+      });
+      return cv;
+    }
+  });
+  return new Rel({tileSize:256,opacity:0.6,maxZoom:19,className:'relevo-lyr'});
+}
+function relAplicar(){
+  if(!_map)return;
+  if(_relCamada){_map.removeLayer(_relCamada);_relCamada=null;}
+  if(_relOn&&relAtual){
+    _relCamada=relCriarCamada();
+    if(_relCamada){_relCamada.addTo(_map);var c=_relCamada.getContainer();if(c)c.style.mixBlendMode='multiply';}
+  }
+  renderRelStatus();
+}
+function relToggle(){
+  if(!relAtual){toast('Importe o relevo de SC primeiro');abrirMapaOffline();return;}
+  _relOn=!_relOn;
+  try{localStorage.setItem('rastro_relevo_on',_relOn?'1':'0');}catch(_){}
+  relAplicar();
+}
+function relImportar(input){
+  var file=input.files&&input.files[0];input.value='';
+  if(!file)return;
+  var st=document.getElementById('relStatus');
+  scLerCabecalho(file).then(function(h){
+    if(!h){alert('Esse arquivo não é um .pmtiles válido (versão 3).');return;}
+    if(h.tipo!==2&&h.tipo!==4){alert('Esse .pmtiles não é de elevação em imagem. Precisa ser o "terrarium" (PNG ou WebP sem perda).');return;}
+    var cobre=h.minLat<=-27.5&&h.maxLat>=-27.5&&h.minLon<=-49&&h.maxLon>=-49;
+    if(!cobre&&!confirm('Esse arquivo não parece cobrir Santa Catarina. Importar mesmo assim?'))return;
+    st.innerHTML='⏳ Gravando o relevo no aparelho ('+scTamanhoTxt(file.size)+')... Não feche esta tela.';
+    return relPut({blob:file,nome:file.name,tamanho:file.size,maxZoom:h.maxZoom,minZoom:h.minZoom,bbox:[h.minLon,h.minLat,h.maxLon,h.maxLat],em:new Date().toISOString()}).then(function(){return relGet();}).then(function(rec){
+      relAtual=rec;_relOn=true;_relPM=null;try{localStorage.setItem('rastro_relevo_on','1');}catch(_){}
+      relAplicar();alert('Relevo instalado. Ele já está ligado no mapa (botão 🏔️ Relevo).');
+    });
+  }).catch(function(){
+    relAtual=null;renderRelStatus();
+    alert('Não consegui gravar o relevo no aparelho. Verifique o espaço livre ('+scTamanhoTxt(file.size)+' ou mais) e tente de novo.');
+  });
+}
+function relRemover(){
+  if(!confirm('Remover o relevo de Santa Catarina deste aparelho?'))return;
+  relDel().then(function(){relAtual=null;_relOn=false;_relPM=null;_relCache.clear();relAplicar();});
+}
+try{relGet().then(function(rec){if(rec){relAtual=rec;relAplicar();}else renderRelStatus();}).catch(function(){});}catch(_){}
+
 // Camada Leaflet que busca no IndexedDB primeiro; se não achar, busca na rede
 // (e deixa salvo pra próxima vez só se o usuário tiver baixado a região)
 var OfflineTileLayer=(typeof L!=='undefined')?L.TileLayer.extend({
@@ -1696,6 +1838,7 @@ function initMapa(){
   var _scL=(tileAtual==='sc')?scCamadaVetorial():null;
   if(_scL){_tileL=_scL.addTo(_map);marcarChipTile('sc');}
   else{tileAtual='rua';_tileL=OfflineTileLayer?new OfflineTileLayer(TILES.rua.u,{attribution:TILES.rua.a,maxZoom:19}).addTo(_map):L.tileLayer(TILES.rua.u,{attribution:TILES.rua.a,maxZoom:19}).addTo(_map);}
+  relAplicar();
   CIDADES.forEach(function(c){
     L.circleMarker([c.lat,c.lng],{radius:4,fillColor:'#1C1B19',color:'#fff',weight:1.5,fillOpacity:.9}).addTo(_map)
       .bindTooltip(c.n,{permanent:true,direction:'right',offset:[6,0],className:'lbl-city'});
@@ -1712,12 +1855,12 @@ function setTile(tipo){
   marcarChipTile(tipo);
   if(!_map||!_tileL)return;
   _map.removeLayer(_tileL);
-  if(tipo==='sc'){var l=scCamadaVetorial();if(l){_tileL=l.addTo(_map);return;}tipo='rua';tileAtual='rua';marcarChipTile('rua');}
+  if(tipo==='sc'){var l=scCamadaVetorial();if(l){_tileL=l.addTo(_map);relAplicar();return;}tipo='rua';tileAtual='rua';marcarChipTile('rua');}
   var t=TILES[tipo];
   _tileL=(tipo==='rua'&&OfflineTileLayer)
     ?new OfflineTileLayer(t.u,{attribution:t.a,maxZoom:19})
     :L.tileLayer(t.u,{attribution:t.a,maxZoom:tipo==='relevo'?17:19});
-  _tileL.addTo(_map);
+  _tileL.addTo(_map);relAplicar();
 }
 function renderMapaPontos(){
   if(!_map)return;
