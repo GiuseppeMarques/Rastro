@@ -328,7 +328,17 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
 .chip.on{background:var(--pri);border-color:var(--pri);color:#fff;}
 
 /* MAPA */
-#mapaLeaflet{width:100%;height:calc(100dvh - var(--head-h) - var(--nav-h) - 90px);min-height:300px;}
+#mapaWrap{position:relative;width:100%;height:calc(100dvh - var(--head-h) - var(--nav-h) - 90px);min-height:300px;overflow:hidden;}
+#mapaLeaflet{width:100%;height:100%;}
+/* modo navegação: o mapa fica bem maior que a tela, centralizado, pra girar sem mostrar canto em branco */
+#mapaWrap.nav-ativa #mapaLeaflet{width:260%;height:260%;position:absolute;left:-80%;top:-80%;}
+#mapaWrap.nav-ativa .leaflet-marker-icon:not(.meu-ic)>div{transform:rotate(var(--contra,0deg));}
+#mapaWrap.nav-ativa .lbl-city{display:none;}
+.nav-fab{position:absolute;right:12px;width:46px;height:46px;border-radius:50%;border:1.5px solid var(--bdr);background:var(--card);color:var(--t1,#1C1B19);font-size:1.3rem;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:1000;box-shadow:0 2px 8px rgba(0,0,0,.3);}
+.nav-fab.on{background:var(--pri);border-color:var(--pri);color:#fff;}
+.meu-halo{position:absolute;inset:0;border-radius:50%;background:rgba(10,132,255,.28);animation:meuPulso 2s ease-out infinite;}
+.meu-seta{position:absolute;inset:0;transform-origin:50% 50%;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));}
+@keyframes meuPulso{0%{transform:scale(.55);opacity:.95}100%{transform:scale(1.6);opacity:0}}
 .tile-chip{padding:6px 12px;border-radius:20px;border:1.5px solid var(--bdr);background:var(--card);font-size:.78rem;font-weight:700;cursor:pointer;}
 .tile-chip.on{background:#1C1B19;color:#fff;border-color:#1C1B19;}
 .lbl-city{background:none!important;border:none!important;box-shadow:none!important;font-size:9px;font-weight:700;color:#1C1B19;white-space:nowrap;}
@@ -513,7 +523,13 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
       <div class="tile-chip" onclick="mapaZoom(-27.5,-50.5,7)">🗺️ SC</div>
       <div class="tile-chip" onclick="mapaZoom(-27.67,-49.01,11)">📍 Rancho Q.</div>
     </div>
-    <div id="mapaLeaflet"></div>
+    <div id="mapaWrap">
+      <div id="mapaLeaflet"></div>
+      <button class="nav-fab" id="btnSeguir" style="bottom:14px" onclick="navSeguirToggle()" title="Seguir minha posição">📍</button>
+      <button class="nav-fab" id="btnBussola" style="bottom:70px" onclick="navBussolaToggle()" title="Modo navegação: gira o mapa para a frente ficar sempre para cima">
+        <svg viewBox="0 0 30 30" width="28" height="28" id="roseAgulha"><circle cx="15" cy="15" r="13" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".5"/><path d="M15 3 L20 15 L10 15 Z" fill="#FF453A"/><path d="M15 27 L20 15 L10 15 Z" fill="currentColor" opacity=".8"/></svg>
+      </button>
+    </div>
   </div>
 
   <!-- MODAL MAPA OFFLINE -->
@@ -908,6 +924,7 @@ function registrarPontoGps(pos){
 var _myMarkerAoVivo=null;
 function atualizarMarcadorAoVivo(lat,lng){
   if(!_map)return;
+  if(_navMarcador){limparMarcadorAoVivo();return;}
   var icon=L.divIcon({className:'',html:'<div style="width:16px;height:16px;background:#2563EB;border:3px solid #fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.5);"></div>',iconSize:[16,16],iconAnchor:[8,8]});
   if(_myMarkerAoVivo){_myMarkerAoVivo.setLatLng([lat,lng]);}
   else{_myMarkerAoVivo=L.marker([lat,lng],{icon:icon,zIndexOffset:1000}).addTo(_map);}
@@ -955,6 +972,7 @@ function toast(msg){
 function irTela(nome, btn){
   document.querySelectorAll('.scr').forEach(function(s){s.classList.remove('on');});
   document.querySelectorAll('.nav-btn').forEach(function(b){b.classList.remove('on');});
+  if(nome!=='mapa'&&typeof navParar==='function')navParar();
   document.getElementById('scr-'+nome).classList.add('on');
   if(btn) btn.classList.add('on');
   // FAB
@@ -1773,6 +1791,183 @@ function centralizarGps(){
     _myMarker=L.marker([lat,lng],{icon:icon}).addTo(_map).bindPopup('📡 Você está aqui<br>'+lat.toFixed(5)+', '+lng.toFixed(5)).openPopup();
     toast('📡 Posição encontrada!');
   },function(e){toast('GPS: '+( e.code===1?'permissão negada':e.code===2?'posição indisponível':'timeout'));},{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+}
+
+
+// ══ NAVEGAÇÃO NO MAPA (seguir posição e modo bússola) ═════════
+//  📍 segue você (mapa com norte para cima, setinha azul mostra para onde o celular aponta)
+//  🧭 modo navegação: segue você E gira o mapa, "frente" sempre para cima, você fixo na parte
+//     de baixo da tela. Funciona sem internet (GPS e bússola são do aparelho).
+//  Bússola com compensação de inclinação; no Android usa só o sensor ABSOLUTO. Sem sensor, ou
+//  em movimento rápido (carro), usa o sentido em que você se desloca.
+var _navSeguindo=false,_navBussola=false,_navWatch=null,_navMarcador=null,_navCirculo=null,_navPos=null;
+var _navHead=null,_navHeadAlvo=null,_navFrame=null,_navSensor=false,_navSensorTs=0,_navGpsTs=0;
+var _navRef=null,_navRumo=null,_navRumoTs=0,_navUltFix=null;
+var NAV_OFFSET_FRAC=0.18;
+function navSuavizar(a,b,k){if(a==null)return b;var d=((b-a+540)%360)-180;return(a+d*k+360)%360;}
+function navBearing(la1,ln1,la2,ln2){
+  var r=Math.PI/180,y=Math.sin((ln2-ln1)*r)*Math.cos(la2*r);
+  var x=Math.cos(la1*r)*Math.sin(la2*r)-Math.sin(la1*r)*Math.cos(la2*r)*Math.cos((ln2-ln1)*r);
+  return(Math.atan2(y,x)/r+360)%360;
+}
+function navHeadingTilt(alpha,beta,gamma){
+  var r=Math.PI/180,ca=Math.cos(alpha*r),sa=Math.sin(alpha*r),cb=Math.cos(beta*r),sb=Math.sin(beta*r),cg=Math.cos(gamma*r),sg=Math.sin(gamma*r),x,y;
+  if(Math.abs(cb*cg)>0.7){x=-sa*cb;y=ca*cb;}                  // deitado: topo do aparelho
+  else{x=-(ca*sg+sa*sb*cg);y=-(sa*sg-ca*sb*cg);}              // em pé: câmera traseira
+  return(Math.atan2(x,y)*180/Math.PI+360)%360;
+}
+function navDefinirHead(h){
+  _navHeadAlvo=h;
+  if(_navHead==null)_navHead=h;
+  if(!_navFrame)_navFrame=requestAnimationFrame(navPasso);
+}
+function navPasso(){
+  _navFrame=null;
+  if(_navHeadAlvo==null)return;
+  _navHead=navSuavizar(_navHead,_navHeadAlvo,0.22);
+  navAplicar();
+  var d=Math.abs(((_navHeadAlvo-_navHead+540)%360)-180);
+  if(d>0.4)_navFrame=requestAnimationFrame(navPasso);
+}
+function navAplicar(){
+  var h=_navHead==null?0:_navHead;
+  var wrap=document.getElementById('mapaWrap'),m=document.getElementById('mapaLeaflet');
+  if(wrap&&m){
+    if(_navBussola){
+      var off=Math.round(wrap.clientHeight*NAV_OFFSET_FRAC);
+      m.style.transform='translateY('+off+'px) rotate('+(-h).toFixed(1)+'deg)';
+      wrap.style.setProperty('--contra',h.toFixed(1)+'deg');
+    }else{m.style.transform='';wrap.style.setProperty('--contra','0deg');}
+  }
+  var seta=document.getElementById('meuSeta');if(seta)seta.style.transform='rotate('+h.toFixed(1)+'deg)';
+  var rose=document.getElementById('roseAgulha');if(rose)rose.style.transform='rotate('+(-h).toFixed(1)+'deg)';
+}
+function navOrientacao(ev){
+  var h=null;
+  if(typeof ev.webkitCompassHeading==='number'&&!isNaN(ev.webkitCompassHeading))h=ev.webkitCompassHeading; // iOS
+  else if(ev.alpha!=null&&ev.beta!=null&&ev.gamma!=null&&(ev.absolute===true||ev.type==='deviceorientationabsolute'))h=navHeadingTilt(ev.alpha,ev.beta,ev.gamma);
+  if(h==null)return;
+  if(Date.now()-_navGpsTs<5000)return; // em movimento rápido o rumo vem do GPS
+  _navSensorTs=Date.now();
+  navDefinirHead(h);
+}
+function navLigarSensor(){
+  if(_navSensor)return Promise.resolve(true);
+  function reg(){
+    if('ondeviceorientationabsolute' in window)window.addEventListener('deviceorientationabsolute',navOrientacao,true);
+    else window.addEventListener('deviceorientation',navOrientacao,true);
+    _navSensor=true;return true;
+  }
+  if(typeof DeviceOrientationEvent==='undefined')return Promise.resolve(false);
+  if(typeof DeviceOrientationEvent.requestPermission==='function'){
+    return DeviceOrientationEvent.requestPermission().then(function(r){return r==='granted'?reg():false;}).catch(function(){return false;});
+  }
+  return Promise.resolve(reg());
+}
+function navDesligarSensor(){
+  window.removeEventListener('deviceorientationabsolute',navOrientacao,true);
+  window.removeEventListener('deviceorientation',navOrientacao,true);
+  _navSensor=false;
+}
+function navCriarMarcador(ll){
+  var icon=L.divIcon({className:'meu-ic',iconSize:[46,46],iconAnchor:[23,23],
+    html:'<div class="meu-halo"></div><div id="meuSeta" class="meu-seta"><svg viewBox="0 0 46 46" width="46" height="46"><path d="M23 4 L35 37 L23 30 L11 37 Z" fill="#0A84FF" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg></div>'});
+  _navMarcador=L.marker(ll,{icon:icon,interactive:false,zIndexOffset:3000}).addTo(_map);
+  limparMarcadorAoVivo();
+}
+function navMarcarBotao(){
+  var b=document.getElementById('btnSeguir');if(b)b.classList.toggle('on',_navSeguindo);
+  var c=document.getElementById('btnBussola');if(c)c.classList.toggle('on',_navBussola);
+}
+function navAtualizar(ll,acc,gpsHead,speed){
+  if(!_map)return;
+  // sentido do deslocamento: compara com um ponto de referência (e não com o fix anterior, que a pé
+  // anda ~1 m por leitura); só vale quando o deslocamento supera o ruído do GPS
+  if(!_navRef)_navRef=ll;
+  else{
+    var dr=haversineM(_navRef[0],_navRef[1],ll[0],ll[1]),lim=Math.max(8,(acc||0)*0.6);
+    if(dr>lim){_navRumo=navBearing(_navRef[0],_navRef[1],ll[0],ll[1]);_navRumoTs=Date.now();_navRef=ll;}
+  }
+  var agora=Date.now(),vel=(speed>0)?speed:0;
+  if(!(speed>0)&&_navUltFix&&agora>_navUltFix.t)vel=haversineM(_navUltFix.ll[0],_navUltFix.ll[1],ll[0],ll[1])/((agora-_navUltFix.t)/1000);
+  _navUltFix={ll:ll,t:agora};
+  _navPos=ll;
+  if(!_navMarcador)navCriarMarcador(ll);else _navMarcador.setLatLng(ll);
+  if(acc&&acc<200){
+    if(!_navCirculo)_navCirculo=L.circle(ll,{radius:acc,color:'#0A84FF',weight:1,fillColor:'#0A84FF',fillOpacity:.1,interactive:false}).addTo(_map);
+    else{_navCirculo.setLatLng(ll);_navCirculo.setRadius(acc);}
+  }
+  var gpsOk=(gpsHead!=null&&!isNaN(gpsHead)&&speed>0.8);
+  if(vel>2.5){ // dirigindo: a bússola do aparelho não representa o sentido do carro, vale o rumo do GPS
+    var hc=gpsOk?gpsHead:(_navRumo!=null&&Date.now()-_navRumoTs<8000?_navRumo:null);
+    if(hc!=null){_navGpsTs=Date.now();navDefinirHead(hc);}
+  }else if(Date.now()-_navSensorTs>2500){ // sem bússola: usa o sentido em que anda
+    var hg=gpsOk?gpsHead:(_navRumo!=null&&Date.now()-_navRumoTs<8000?_navRumo:null);
+    if(hg!=null)navDefinirHead(hg);
+  }
+  if(_navSeguindo)_map.panTo(ll,{animate:true,duration:.5,noMoveStart:true});
+  navAplicar();
+}
+function navIniciarSeguir(){
+  if(!navigator.geolocation){toast('GPS indisponível');return;}
+  initMapa();if(!_map){toast('Abra o mapa primeiro');return;}
+  _navSeguindo=true;navMarcarBotao();
+  navLigarSensor();
+  navigator.geolocation.getCurrentPosition(function(pos){
+    var ll=[pos.coords.latitude,pos.coords.longitude];
+    navAtualizar(ll,pos.coords.accuracy,null,0);
+    _map.setView(ll,Math.max(_map.getZoom(),17),{animate:false});
+  },function(){toast('Não foi possível obter sua posição agora');},{enableHighAccuracy:true,timeout:12000});
+  if(_navWatch===null){
+    _navWatch=navigator.geolocation.watchPosition(function(pos){
+      navAtualizar([pos.coords.latitude,pos.coords.longitude],pos.coords.accuracy,pos.coords.heading,pos.coords.speed||0);
+    },function(){},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+  }
+}
+function navPararSeguir(){_navSeguindo=false;navMarcarBotao();}
+function navSeguirToggle(){
+  if(!_navSeguindo){navIniciarSeguir();return;}
+  if(_navBussola){navDesativarBussola();return;} // sai do giro, continua seguindo
+  navPararSeguir();
+}
+function navBussolaToggle(){
+  if(_navBussola){navDesativarBussola();return;}
+  initMapa();if(!_map){toast('Abra o mapa primeiro');return;}
+  navLigarSensor().then(function(ok){
+    navAtivarBussola();
+    if(!ok)toast('Sem bússola neste aparelho: o mapa gira pelo sentido em que você anda');
+  });
+}
+function navAtivarBussola(){
+  _navBussola=true;
+  document.getElementById('mapaWrap').classList.add('nav-ativa');
+  if(_map.dragging)_map.dragging.disable();
+  if(!_navSeguindo)navIniciarSeguir();
+  navMarcarBotao();
+  setTimeout(function(){
+    if(!_map)return;
+    _map.invalidateSize();
+    if(_navPos)_map.setView(_navPos,Math.max(_map.getZoom(),17),{animate:false});
+    navAplicar();
+  },200);
+  navAplicar();
+}
+function navDesativarBussola(){
+  _navBussola=false;
+  document.getElementById('mapaWrap').classList.remove('nav-ativa');
+  document.getElementById('mapaLeaflet').style.transform='';
+  if(_map&&_map.dragging)_map.dragging.enable();
+  navMarcarBotao();
+  setTimeout(function(){
+    if(_map){_map.invalidateSize();if(_navPos&&_navSeguindo)_map.setView(_navPos,_map.getZoom(),{animate:false});}
+    navAplicar();
+  },200);
+}
+function navParar(){ // ao sair da aba Mapa: desliga giro, seguir, GPS e bússola (a gravação de trilha tem o seu próprio GPS)
+  if(_navBussola)navDesativarBussola();
+  navPararSeguir();
+  if(_navWatch!==null){navigator.geolocation.clearWatch(_navWatch);_navWatch=null;}
+  navDesligarSensor();
 }
 
 // ══ ROTA ═════════════════════════════════════════════════════
