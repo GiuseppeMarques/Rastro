@@ -501,12 +501,8 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
   <!-- ══ MAPA ══ -->
   <div class="scr" id="scr-mapa">
     <div style="padding:10px 14px 6px;display:flex;gap:6px;flex-wrap:wrap;">
-      <div class="tile-chip" id="tc-sc" onclick="setTile('sc')" style="display:none;">📦 Mapa SC</div>
-      <div class="tile-chip on" id="tc-rua" onclick="setTile('rua')">🏙️ Ruas</div>
-      <div class="tile-chip" id="tc-satelite" onclick="setTile('satelite')">🛰️ Satélite</div>
-      <div class="tile-chip" id="tc-relevo" onclick="setTile('relevo')">🏔️ Relevo</div>
-      <div class="tile-chip" id="tc-gps" onclick="centralizarGps()" style="margin-left:auto;">📡 Minha posição</div>
-      <div class="tile-chip" onclick="abrirMapaOffline()">📥 Offline</div>
+      <div class="tile-chip on" id="tc-sc" style="display:none;">📦 Mapa SC</div>
+      <div class="tile-chip" onclick="abrirMapaOffline()" style="margin-left:auto;">📥 Mapa de SC</div>
     </div>
     <div style="padding:0 14px 6px;display:flex;gap:6px;flex-wrap:wrap;" id="mapaEscopoRow">
       <div class="chip on" id="me-tudo" onclick="setMapaEscopo('tudo')">🌎 Tudo</div>
@@ -536,7 +532,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
   <div class="overlay" id="ovMapaOffline">
     <div class="sheet">
       <div class="sheet-handle"></div>
-      <div class="sheet-head"><h2>📥 Baixar mapa offline</h2><button class="close-btn" onclick="fecharMapaOffline()">✕</button></div>
+      <div class="sheet-head"><h2>📥 Mapa de Santa Catarina</h2><button class="close-btn" onclick="fecharMapaOffline()">✕</button></div>
       <div class="sheet-body">
         <div style="background:var(--bg);border-radius:10px;padding:10px 12px;margin-bottom:14px;">
           <div style="font-size:.85rem;font-weight:800;margin-bottom:6px;">📦 Mapa de Santa Catarina inteiro (o mesmo do Vistoria)</div>
@@ -546,31 +542,6 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
           <button class="btn btn-pri" onclick="document.getElementById('scInput').click()">⬆️ Importar mapa de SC (.pmtiles)</button>
           <button class="btn btn-ghost" id="scRemoverBtn" style="display:none;margin-top:8px;color:var(--red);border-color:var(--red);" onclick="scRemover()">🗑️ Remover mapa de SC deste aparelho</button>
         </div>
-        <p style="font-size:.82rem;color:var(--t2);margin-bottom:10px;">Ou baixe só uma região: baixa os blocos do mapa no estilo 🏙️ Ruas ao redor de um centro que você escolhe, pra usar sem internet depois. Satélite e Relevo continuam precisando de sinal.</p>
-        <div class="fg"><label class="lbl">Centro da área a baixar</label>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <div class="chip on" id="centro-mapa" onclick="selecionarCentroModo('mapa')">🗺️ Centro do mapa</div>
-            <div class="chip" id="centro-gps" onclick="selecionarCentroModo('gps')">📡 Minha posição</div>
-            <div class="chip" id="centro-manual" onclick="selecionarCentroModo('manual')">👆 Tocar no mapa</div>
-          </div>
-        </div>
-        <div class="fg"><label class="lbl">Raio ao redor do centro</label>
-          <div style="display:flex;gap:6px;">
-            <div class="chip on" id="raio-10" onclick="selecionarRaio(10)">10 km</div>
-            <div class="chip" id="raio-25" onclick="selecionarRaio(25)">25 km</div>
-            <div class="chip" id="raio-50" onclick="selecionarRaio(50)">50 km</div>
-          </div>
-        </div>
-        <div class="fg"><label class="lbl">Nome da região</label><input type="text" class="inp" id="regiaoNome" placeholder="Ex: Serra Catarinense"></div>
-        <div id="downloadProgressWrap" style="display:none;margin-bottom:10px;">
-          <div style="background:var(--bg);border-radius:8px;overflow:hidden;height:10px;"><div id="downloadBarra" style="background:var(--pri);height:100%;width:0%;"></div></div>
-          <div id="downloadLabel" style="font-size:.72rem;color:var(--t3);margin-top:4px;text-align:center;">0%</div>
-        </div>
-        <button class="btn btn-pri" id="downloadBtnIniciar" onclick="iniciarDownloadRegiao()">Baixar região ⬇️</button>
-        <button class="btn btn-ghost" id="downloadBtnCancelar" style="display:none;" onclick="cancelarDownloadRegiao()">Cancelar</button>
-        <div style="font-size:.78rem;font-weight:800;color:var(--t2);margin:16px 0 8px;">📦 Mapas já baixados</div>
-        <div id="regioesOfflineList"><div style="padding:12px;font-size:.82rem;color:var(--t3);">Nenhum mapa baixado ainda.</div></div>
-        <button class="btn btn-ghost" style="margin-top:12px;color:var(--red);border-color:var(--red);" onclick="apagarMapasOffline()">🗑️ Apagar todos os mapas offline</button>
       </div>
     </div>
   </div>
@@ -1418,21 +1389,10 @@ function selecionarRaio(r){
   atualizarPreviewRegiao();
 }
 function abrirMapaOffline(){
-  if(!_map){toast('Abra o mapa primeiro');return;}
-  centroModo='mapa';centroManual=null;
-  ['mapa','gps','manual'].forEach(function(m){var el=document.getElementById('centro-'+m);if(el)el.classList.toggle('on',m==='mapa');});
   renderScStatus();
   abrirModal('ovMapaOffline');
-  atualizarInfoTilesOffline();
-  if(!_moveEndHandler){_moveEndHandler=function(){if(centroModo==='mapa')atualizarPreviewRegiao();};_map.on('moveend',_moveEndHandler);}
-  setTimeout(atualizarPreviewRegiao,150);
 }
-function fecharMapaOffline(){
-  limparPreviewRegiao();
-  desativarSelecaoManual();
-  if(_map&&_moveEndHandler){_map.off('moveend',_moveEndHandler);_moveEndHandler=null;}
-  fecharModal('ovMapaOffline');
-}
+function fecharMapaOffline(){fecharModal('ovMapaOffline');}
 function selecionarCentroModo(modo){
   centroModo=modo;
   ['mapa','gps','manual'].forEach(function(m){var el=document.getElementById('centro-'+m);if(el)el.classList.toggle('on',m===modo);});
