@@ -542,6 +542,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
           <div style="font-size:.85rem;font-weight:800;margin-bottom:6px;">📦 Mapa de Santa Catarina inteiro (o mesmo do Vistoria)</div>
           <div id="scStatus" style="font-size:.78rem;color:var(--t2);margin-bottom:8px;"></div>
           <input type="file" id="scInput" accept=".pmtiles" style="display:none" onchange="scImportar(this)">
+          <button class="btn btn-pri" style="margin-bottom:8px" onclick="scBaixarSite()">⬇️ Baixar mapa de SC pronto (Wi-Fi, ~80 MB)</button>
           <button class="btn btn-pri" onclick="document.getElementById('scInput').click()">⬆️ Importar mapa de SC (.pmtiles)</button>
           <button class="btn btn-ghost" id="scRemoverBtn" style="display:none;margin-top:8px;color:var(--red);border-color:var(--red);" onclick="scRemover()">🗑️ Remover mapa de SC deste aparelho</button>
         </div>
@@ -1597,6 +1598,23 @@ function renderScStatus(){
     el.innerHTML='✅ <b>Mapa de SC instalado</b> (funciona sem internet)<br>'+escH(scAtual.nome||'')+' · '+scTamanhoTxt(scAtual.tamanho||0)+' · zoom até '+(scAtual.maxZoom||'?')+(scAtual.em?' · importado em '+new Date(scAtual.em).toLocaleDateString('pt-BR'):'');
     if(bt)bt.style.display='';
   }
+}
+// ── MAPA DE SC PRONTO NO SITE: mesmo arquivo para Vistoria, Rastro e Rota Rural (repositório Aplicativos) ──
+var SC_URL_SITE='https://giuseppemarques.github.io/Aplicativos/sc.pmtiles';
+function scBaixarSite(){
+  var st=document.getElementById('scStatus');
+  if(!navigator.onLine){alert('Precisa de internet (de preferência Wi-Fi).');return;}
+  if(scAtual&&!confirm('Já existe um mapa de SC instalado. Baixar de novo e substituir?'))return;
+  st.innerHTML='⏳ Conectando...';
+  fetch(SC_URL_SITE,{cache:'no-store'}).then(function(r){
+    if(!r.ok){st.innerHTML='❌ O mapa ainda não está disponível no site ('+r.status+'). Use "Importar mapa de SC".';return;}
+    var tot=+r.headers.get('content-length')||0;
+    if(tot&&!confirm('O mapa de SC tem '+Math.round(tot/1048576)+' MB. Baixar agora? Use Wi-Fi.')){renderScStatus();return;}
+    var rd=r.body.getReader(),partes=[],rec=0;
+    function passo(){return rd.read().then(function(x){if(x.done)return;partes.push(x.value);rec+=x.value.length;
+      st.innerHTML='⏳ Baixando o mapa de SC: <b>'+Math.round(rec/1048576)+' MB'+(tot?' de '+Math.round(tot/1048576)+' MB ('+Math.round(rec/tot*100)+'%)':'')+'</b>. Não feche o app.';return passo();});}
+    return passo().then(function(){var f=new File(partes,'sc.pmtiles',{type:'application/octet-stream'});scImportar({files:[f],value:''});});
+  }).catch(function(){st.innerHTML='❌ A conexão caiu no meio do download. Tente de novo com Wi-Fi.';});
 }
 function scImportar(input){
   var file=input.files&&input.files[0];input.value='';
