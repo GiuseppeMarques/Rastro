@@ -58,6 +58,7 @@ function restaurarViagemAtiva(){
     viagemAtiva={id:dados.id,nome:dados.nome,obs:dados.obs,excursaoId:dados.excursaoId||null,
       diaId:dados.diaId||null,inicio:dados.inicio,watchId:null,buffer:dados.buffer||[],timerInt:null};
     // Reconectar GPS
+    manterTelaAcesa();
     if(navigator.geolocation){
       viagemAtiva.watchId=navigator.geolocation.watchPosition(
         registrarPontoGps,gpsErro,{enableHighAccuracy:true,maximumAge:5000,timeout:15000}
@@ -468,6 +469,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
           <div id="trilhaTimer2">00:00</div>
           <div id="trilhaKmAtivo" style="font-size:2rem;font-weight:900;letter-spacing:1px;color:#fff;">0 m</div>
           <div id="trilhaGpsStatus" style="font-size:.68rem;font-weight:700;margin-top:2px;color:var(--t3);">GPS —</div>
+          <label style="display:flex;gap:4px;align-items:center;justify-content:flex-end;font-size:.62rem;color:var(--t3);margin-top:4px;"><input type="checkbox" id="chkTelaAcesa" onchange="setTelaAcesa(this.checked)"> 🔆 tela acesa</label>
         </div>
       </div>
       <div style="font-size:.78rem;font-weight:800;color:var(--t2);margin:12px 0 6px;">Marcar ponto como:</div>
@@ -819,6 +821,16 @@ var DB_KEY='rastro_v1';
 var SCHEMA_VERSION=2; // v1 = sem "dias"; v2 = Excursão→Dia→Trecho
 var db={viagens:[],pontos:[],custos:[],roupas:[],excursoes:[],historicoMochila:[],dias:[],abastecimentos:[],diario:[],mapasOffline:[],schemaVersion:1};
 var viagemAtiva=null; // {id, nome, obs, inicio, watchId, buffer, timer}
+// Mantém a tela acesa durante a gravação (com a tela apagada o GPS do navegador para e a trilha falha)
+var _telaLock=null,TELA_KEY='rastro_tela_acesa';
+function telaAcesaLigada(){try{return localStorage.getItem(TELA_KEY)!=='0';}catch(e){return true;}}
+function manterTelaAcesa(){
+  if(!telaAcesaLigada()||!navigator.wakeLock||_telaLock)return;
+  navigator.wakeLock.request('screen').then(function(l){_telaLock=l;l.addEventListener('release',function(){_telaLock=null;});}).catch(function(){});
+}
+function soltarTela(){try{if(_telaLock){_telaLock.release();_telaLock=null;}}catch(e){}}
+function setTelaAcesa(v){try{localStorage.setItem(TELA_KEY,v?'1':'0');}catch(e){}if(v&&viagemAtiva)manterTelaAcesa();else soltarTela();}
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&viagemAtiva)manterTelaAcesa();});
 var editandoPontoId=null, editandoViagemId=null, modoRota='driving', rotaPontos=[];
 var custosViagemId=null, mochilaViagemId=null;
 var fotoTemp=null, catSel='outro', catFiltro='';
@@ -891,6 +903,8 @@ function registrarPontoGps(pos){
     if(dtS>0){
       var distM=haversineM(ultimo.lat,ultimo.lng,novo.lat,novo.lng);
       if((distM/dtS)>LIMITE_VELOCIDADE_MS)return; // salto impossível — descarta, mantém a trilha limpa
+      // tela apagada / GPS parado: o salto até aqui não é percurso, abre um novo trecho (sem linha reta)
+      if(dtS>TRILHA_GAP_S&&distM>TRILHA_GAP_M)novo.q=true;
     }
   }
   buf.push(novo);
@@ -932,10 +946,26 @@ function haversineM(lat1,lng1,lat2,lng2){
   var a=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLng/2)*Math.sin(dLng/2);
   return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
 }
+var TRILHA_GAP_S=30,TRILHA_GAP_M=60;
+// Divide a trilha em trechos contínuos: salto longo no tempo e no espaço (tela apagada) não é percurso
+function trilhaSegmentos(trilha){
+  var segs=[],cur=[];
+  (trilha||[]).forEach(function(p,i){
+    if(i>0){
+      var a=trilha[i-1],dt=(p.ts-a.ts)/1000;
+      if(p.q||(dt>TRILHA_GAP_S&&haversineM(a.lat,a.lng,p.lat,p.lng)>TRILHA_GAP_M)){if(cur.length)segs.push(cur);cur=[];}
+    }
+    cur.push(p);
+  });
+  if(cur.length)segs.push(cur);
+  return segs.filter(function(sg){return sg.length>=2;});
+}
 function kmDaTrilha(trilha){
   if(!trilha||trilha.length<2)return 0;
   var total=0;
-  for(var i=1;i<trilha.length;i++){total+=haversineM(trilha[i-1].lat,trilha[i-1].lng,trilha[i].lat,trilha[i].lng);}
+  trilhaSegmentos(trilha).forEach(function(sg){
+    for(var i=1;i<sg.length;i++){total+=haversineM(sg[i-1].lat,sg[i-1].lng,sg[i].lat,sg[i].lng);}
+  });
   return total/1000;
 }
 function fmtKm(km){return km<1?Math.round(km*1000)+' m':km.toFixed(1)+' km';}
@@ -1178,6 +1208,7 @@ function iniciarViagem(){
   // Persistir no localStorage para sobreviver saída do app (câmera, etc.)
   salvarViagemAtiva();
   // GPS watch
+  manterTelaAcesa();
   if(navigator.geolocation){
     viagemAtiva.watchId=navigator.geolocation.watchPosition(
       registrarPontoGps,gpsErro,{enableHighAccuracy:true,maximumAge:5000,timeout:15000}
@@ -1274,6 +1305,7 @@ function salvarViagem(){
   if(viagemAtiva.watchId!=null)navigator.geolocation.clearWatch(viagemAtiva.watchId);
   if(viagemAtiva.timerInt)clearInterval(viagemAtiva.timerInt);
   limparMarcadorAoVivo();
+  soltarTela();
   // Atualizar nome nos pontos
   db.pontos.forEach(function(p){if(p.viagemId===viagemAtiva.id){p.viagemNome=nome;}});
   // Salvar viagem no diário
@@ -1822,11 +1854,11 @@ function trilhasNoEscopo(){
   var linhas=[];
   db.viagens.forEach(function(v){
     if(v.trilha&&v.trilha.length>=2&&(ids===null||ids.indexOf(v.id)>-1)){
-      linhas.push(v.trilha.map(function(p){return[p.lat,p.lng];}));
+      trilhaSegmentos(v.trilha).forEach(function(sg){linhas.push(sg.map(function(p){return[p.lat,p.lng];}));});
     }
   });
   if(viagemAtiva&&viagemAtiva.buffer.length>=2&&(ids===null||ids.indexOf(viagemAtiva.id)>-1)){
-    linhas.push(viagemAtiva.buffer.map(function(p){return[p.lat,p.lng];}));
+    trilhaSegmentos(viagemAtiva.buffer).forEach(function(sg){linhas.push(sg.map(function(p){return[p.lat,p.lng];}));});
   }
   return linhas;
 }
@@ -2305,8 +2337,7 @@ function verViagemMapa(){
     var pts=db.pontos.filter(function(p){return p.viagemId===v.id&&p.lat&&p.lng;});
     var group=L.featureGroup();
     if(v.trilha&&v.trilha.length>=2){
-      var ll=v.trilha.map(function(p){return[p.lat,p.lng];});
-      L.polyline(ll,{color:'#2D6A4F',weight:4,opacity:.85}).addTo(group);
+      trilhaSegmentos(v.trilha).forEach(function(sg){L.polyline(sg.map(function(p){return[p.lat,p.lng];}),{color:'#2D6A4F',weight:4,opacity:.85}).addTo(group);});
     }
     pts.forEach(function(p){
       var c=catById(p.cat);
@@ -2674,6 +2705,7 @@ function renderMochila(){
 carregarDb();
 restaurarExcursaoAtiva();
 restaurarViagemAtiva();
+(function(){var c=document.getElementById("chkTelaAcesa");if(c)c.checked=telaAcesaLigada();})();
 // DADOS DE TESTE — remover após verificar
 (function(){
   if(db.viagens.length||db.pontos.length) return; // só injeta se vazio
