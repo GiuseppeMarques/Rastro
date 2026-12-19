@@ -1,0 +1,25 @@
+{
+  "name": "Rastro — Diário e Navegação de Excursões",
+  "short_name": "Rastro",
+  "description": "Diário de viagens, trilhas e navegação offline",
+  "start_url": "./rastro-diario-navegacao-excursoes-offline.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1B4332",
+  "theme_color": "#1B4332",
+  "icons": [
+    {
+      "src": "icone-rastro-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icone-rastro-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
