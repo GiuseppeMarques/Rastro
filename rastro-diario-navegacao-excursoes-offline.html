@@ -504,6 +504,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
   <div class="scr" id="scr-mapa">
     <div style="padding:10px 14px 0;display:flex;gap:6px;flex-wrap:wrap;">
       <div class="tile-chip" id="mc-tela" onclick="telaChipToggle()" title="Manter a tela acesa">🔆 Tela acesa</div>
+      <div class="tile-chip" id="mc-guia" onclick="guiaToggle()" title="Ir até um ou mais pontos usando as trilhas gravadas">🧭 Ir para</div>
       <div class="tile-chip" id="mc-grav" onclick="mapaGravarToggle()" title="Gravar um percurso avulso sem sair do mapa">⏺️ Gravar percurso</div>
     </div>
     <div style="padding:10px 14px 6px;display:flex;gap:6px;flex-wrap:wrap;">
@@ -847,6 +848,7 @@ function mapaGravarToggle(){if(viagemAtiva){encerrarViagem();}else{iniciarViagem
 function atualizarChipsMapa(){
   var a=document.getElementById('mc-tela'),g=document.getElementById('mc-grav');
   if(a)a.classList.toggle('on',!!_telaLock);
+  var gu=document.getElementById('mc-guia');if(gu)gu.classList.toggle('on',!!(_guia.aberto||_guia.ativo));
   if(g){g.classList.toggle('on',!!viagemAtiva);
     g.textContent=viagemAtiva?('⏹️ Encerrar · '+(typeof fmtKm==='function'&&viagemAtiva.buffer?fmtKm(kmDaTrilha(viagemAtiva.buffer)):'')):'⏺️ Gravar percurso';}
 }
@@ -2048,6 +2050,198 @@ function navCriarMarcador(ll){
   _navMarcador=L.marker(ll,{icon:icon,interactive:false,zIndexOffset:3000}).addTo(_map);
   limparMarcadorAoVivo();
 }
+/* =========================================================
+   GUIA: ir para um ou vários pontos usando as trilhas gravadas como estrada
+   (mesmo método do Vistoria: malha de trilhas + menor caminho; fora delas, linha reta tracejada)
+   ========================================================= */
+var GUIA_SNAP=7,GUIA_PONTE=15,GUIA_PASSO=12;
+var _guia={dest:[],idx:0,ativo:false,addModo:false,rota:null,cam:null,grafo:null,grafoKey:'',ult:0,ultRota:0,clique:null,aberto:false};
+function guiaPolilinhas(){
+  var pls=[];
+  db.viagens.forEach(function(v){trilhaSegmentos(v.trilha).forEach(function(sg){pls.push(sg.map(function(q){return[q.lat,q.lng];}));});});
+  return pls;
+}
+function guiaGrafo(){
+  var key=db.viagens.length+':'+db.viagens.reduce(function(s,v){return s+(v.trilha?v.trilha.length:0);},0);
+  if(_guia.grafoKey===key)return _guia.grafo;
+  var pls=guiaPolilinhas();_guia.grafoKey=key;_guia.grafo=pls.length?guiaConstruir(pls):null;return _guia.grafo;
+}
+function guiaConstruir(pls){
+  var lat0=pls[0][0][0],lng0=pls[0][0][1],kx=111320*Math.cos(lat0*Math.PI/180),ky=110540;
+  var m={lat0:lat0,lng0:lng0,kx:kx,ky:ky,nodes:[]};
+  m.proj=function(ll){return[(ll[1]-lng0)*kx,(ll[0]-lat0)*ky];};
+  m.inv=function(x,y){return[lat0+y/ky,lng0+x/kx];};
+  var CS=15,grid={};
+  function cel(x,y){return Math.floor(x/CS)+','+Math.floor(y/CS);}
+  function achar(x,y,r){
+    var cx=Math.floor(x/CS),cy=Math.floor(y/CS),best=-1,bd=r*r;
+    for(var dx=-1;dx<=1;dx++)for(var dy=-1;dy<=1;dy++){
+      var l=grid[(cx+dx)+','+(cy+dy)];if(!l)continue;
+      for(var i=0;i<l.length;i++){var n=m.nodes[l[i]],d2=(n.x-x)*(n.x-x)+(n.y-y)*(n.y-y);if(d2<bd){bd=d2;best=l[i];}}
+    }
+    return best;
+  }
+  function novo(x,y,s){var id=m.nodes.length;m.nodes.push({x:x,y:y,s:[s],adj:[]});var k=cel(x,y);(grid[k]=grid[k]||[]).push(id);return id;}
+  function liga(a,b){
+    if(a===b)return;var A=m.nodes[a],B=m.nodes[b];
+    for(var i=0;i<A.adj.length;i++)if(A.adj[i][0]===b)return;
+    var d=Math.sqrt((A.x-B.x)*(A.x-B.x)+(A.y-B.y)*(A.y-B.y));A.adj.push([b,d]);B.adj.push([a,d]);
+  }
+  pls.forEach(function(pl,si){
+    var prev=-1,ant=null;
+    pl.forEach(function(ll){
+      var q=m.proj(ll),pts=[];
+      if(ant){
+        var L2=Math.sqrt((q[0]-ant[0])*(q[0]-ant[0])+(q[1]-ant[1])*(q[1]-ant[1]));
+        if(L2>400){prev=-1;pts=[q];}
+        else{var n=Math.max(1,Math.ceil(L2/GUIA_PASSO));for(var k=1;k<=n;k++)pts.push([ant[0]+(q[0]-ant[0])*k/n,ant[1]+(q[1]-ant[1])*k/n]);}
+      }else pts=[q];
+      pts.forEach(function(pt){
+        var id=achar(pt[0],pt[1],GUIA_SNAP);
+        if(id<0)id=novo(pt[0],pt[1],si);else if(m.nodes[id].s.indexOf(si)<0)m.nodes[id].s.push(si);
+        if(prev>=0)liga(prev,id);prev=id;
+      });
+      ant=q;
+    });
+  });
+  // cruzamentos: liga pontos próximos vindos de trilhas diferentes
+  m.nodes.forEach(function(a,i){
+    var cx=Math.floor(a.x/CS),cy=Math.floor(a.y/CS);
+    for(var dx=-1;dx<=1;dx++)for(var dy=-1;dy<=1;dy++){
+      var l=grid[(cx+dx)+','+(cy+dy)];if(!l)continue;
+      l.forEach(function(j){
+        if(j<=i)return;var b=m.nodes[j];
+        if((a.x-b.x)*(a.x-b.x)+(a.y-b.y)*(a.y-b.y)>GUIA_PONTE*GUIA_PONTE)return;
+        if(a.s.some(function(s){return b.s.indexOf(s)>=0;}))return;
+        liga(i,j);
+      });
+    }
+  });
+  return m;
+}
+function guiaDijkstra(m,s){
+  var n=m.nodes.length,dist=new Float64Array(n),prev=new Int32Array(n),h=[];
+  for(var i=0;i<n;i++){dist[i]=Infinity;prev[i]=-1;}
+  function push(d,i){h.push([d,i]);var k=h.length-1;while(k>0){var p=(k-1)>>1;if(h[p][0]<=h[k][0])break;var t=h[p];h[p]=h[k];h[k]=t;k=p;}}
+  function pop(){var top=h[0],last=h.pop();if(h.length){h[0]=last;var k=0;for(;;){var l=2*k+1,r=l+1,mn=k;if(l<h.length&&h[l][0]<h[mn][0])mn=l;if(r<h.length&&h[r][0]<h[mn][0])mn=r;if(mn===k)break;var t=h[mn];h[mn]=h[k];h[k]=t;k=mn;}}return top;}
+  dist[s]=0;push(0,s);
+  while(h.length){
+    var c=pop();if(c[0]>dist[c[1]])continue;var a=m.nodes[c[1]];
+    for(var j=0;j<a.adj.length;j++){var e=a.adj[j],nd=c[0]+e[1];if(nd<dist[e[0]]){dist[e[0]]=nd;prev[e[0]]=c[1];push(nd,e[0]);}}
+  }
+  return{dist:dist,prev:prev};
+}
+function guiaProximos(m,x,y,raio){
+  var r=[];m.nodes.forEach(function(n,i){var d=Math.sqrt((n.x-x)*(n.x-x)+(n.y-y)*(n.y-y));if(d<=raio)r.push([d,i]);});
+  r.sort(function(a,b){return a[0]-b[0];});return r;
+}
+function guiaMetros(pts){var t=0;for(var i=1;i<pts.length;i++)t+=haversineM(pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1]);return t;}
+// caminho de 'de' até 'para': {graf:[latlng] sobre trilhas, ini:[..], fim:[..], total, fora}
+function guiaTracar(de,para){
+  var m=guiaGrafo();
+  var reta={graf:[],ini:[de,para],fim:[],total:haversineM(de[0],de[1],para[0],para[1]),fora:haversineM(de[0],de[1],para[0],para[1]),semMalha:true};
+  if(!m)return reta;
+  var s=m.proj(de),t=m.proj(para);
+  var ini=guiaProximos(m,s[0],s[1],150)[0];if(!ini)return reta;
+  var D=guiaDijkstra(m,ini[1]),cands=guiaProximos(m,t[0],t[1],250),melhor=-1,mc=Infinity;
+  cands.forEach(function(c){var tot=D.dist[c[1]]+c[0]*5;if(D.dist[c[1]]<Infinity&&tot<mc){mc=tot;melhor=c[1];}});
+  if(melhor<0)return reta;
+  var ids=[];for(var k=melhor;k!==-1;k=D.prev[k])ids.push(k);ids.reverse();
+  var graf=ids.map(function(i){return m.inv(m.nodes[i].x,m.nodes[i].y);});
+  var a=[de,graf[0]],b=[graf[graf.length-1],para];
+  var fora=guiaMetros(a)+guiaMetros(b);
+  return{graf:graf,ini:a,fim:b,total:guiaMetros(graf)+fora,fora:fora,semMalha:false};
+}
+function guiaFmt(m){return m>=1000?(m/1000).toFixed(1).replace('.',',')+' km':Math.max(10,Math.round(m/10)*10)+' m';}
+function guiaCamada(){if(!_map)return null;if(!_guia.cam)_guia.cam=L.layerGroup().addTo(_map);return _guia.cam;}
+function guiaDesenhar(rotas){
+  var c=guiaCamada();if(!c)return;c.clearLayers();
+  _guia.dest.forEach(function(d,i){
+    var ic=L.divIcon({className:'',html:'<div style="background:'+(i<_guia.idx&&_guia.ativo?'#8E8E93':'#FF9F0A')+';color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:800;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);">'+(i+1)+'</div>',iconSize:[26,26],iconAnchor:[13,13]});
+    L.marker([d.lat,d.lng],{icon:ic,zIndexOffset:900}).addTo(c).bindTooltip(d.nome||('Destino '+(i+1)));
+  });
+  (rotas||[]).forEach(function(r){
+    if(r.graf&&r.graf.length>1)L.polyline(r.graf,{color:'#0A84FF',weight:6,opacity:.85}).addTo(c);
+    [r.ini,r.fim].forEach(function(l){if(l&&l.length>1&&guiaMetros(l)>5)L.polyline(l,{color:'#FF9F0A',weight:4,dashArray:'8 8'}).addTo(c);});
+  });
+}
+function guiaPainelEl(){
+  var el=document.getElementById('guiaPainel');
+  if(!el){el=document.createElement('div');el.id='guiaPainel';el.style.cssText='position:absolute;z-index:900;top:8px;left:54px;right:8px;background:var(--card);border:1.5px solid var(--bdr);border-radius:12px;padding:8px 10px;box-shadow:0 2px 10px rgba(0,0,0,.25);font-size:.8rem;max-height:60%;overflow:auto;';
+    var w=document.getElementById('mapaWrap');if(w)w.appendChild(el);}
+  return el;
+}
+function guiaPainel(){
+  var el=guiaPainelEl();atualizarChipsMapa();
+  if(!_guia.aberto&&!_guia.ativo){el.style.display='none';return;}
+  el.style.display='block';var h='';
+  if(_guia.ativo){
+    var d=_guia.dest[_guia.idx],pos=_navPos,dist=pos&&d?haversineM(pos[0],pos[1],d.lat,d.lng):null,rr=_guia.rota;
+    var rumo=(pos&&d)?navBearing(pos[0],pos[1],(rr&&rr.graf&&rr.graf.length?rr.graf[Math.min(rr.graf.length-1,2)]:[d.lat,d.lng])[0],(rr&&rr.graf&&rr.graf.length?rr.graf[Math.min(rr.graf.length-1,2)]:[d.lat,d.lng])[1]):null;
+    h+='<div style="font-weight:800;">🧭 Destino '+(_guia.idx+1)+' de '+_guia.dest.length+(d&&d.nome?' · '+escH(d.nome):'')+'</div>';
+    if(rr)h+='<div style="font-size:1.1rem;font-weight:800;margin:3px 0;">'+guiaFmt(rr.total)+(rr.semMalha?' <span style="font-size:.7rem;font-weight:600;color:var(--t3);">(sem trilhas aqui: linha reta)</span>':(rr.fora>30?' <span style="font-size:.7rem;font-weight:600;color:var(--t3);">('+guiaFmt(rr.fora)+' fora das trilhas)</span>':''))+(rumo!=null?' <span style="display:inline-block;transform:rotate('+Math.round(rumo)+'deg)">⬆</span>':'')+'</div>';
+    else h+='<div style="color:var(--t3);">Aguardando o GPS…</div>';
+    h+='<div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-sm" onclick="guiaPular()">⏭️ Pular</button><button class="btn btn-sm" onclick="guiaParar()">⏹️ Parar</button></div>';
+  }else{
+    h+='<div style="font-weight:800;margin-bottom:4px;">🧭 Ir para…</div>';
+    if(!_guia.dest.length)h+='<div style="color:var(--t3);margin-bottom:4px;">Marque um ou mais destinos. Com vários, o app guia de um ao outro, na ordem.</div>';
+    _guia.dest.forEach(function(d,i){h+='<div style="display:flex;gap:6px;align-items:center;padding:2px 0;"><b>'+(i+1)+'.</b><span style="flex:1;">'+escH(d.nome||'Ponto no mapa')+'</span><button class="btn btn-sm" onclick="guiaRemover('+i+')">✕</button></div>';});
+    var pts=db.pontos.filter(function(p){return p.lat&&p.lng;});
+    h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;"><button class="btn btn-sm'+(_guia.addModo?' btn-pri':'')+'" onclick="guiaModoAdd()">'+(_guia.addModo?'👆 Toque no mapa…':'➕ Marcar no mapa')+'</button>'+
+      (pts.length?'<select id="guiaSelPonto" onchange="guiaAddPonto(this.value)" style="max-width:150px;"><option value="">📌 Ponto salvo…</option>'+pts.map(function(p){return'<option value="'+p.id+'">'+escH(p.nome)+'</option>';}).join('')+'</select>':'')+'</div>';
+    h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"><button class="btn btn-pri btn-sm" onclick="guiaIniciar()"'+(_guia.dest.length?'':' disabled')+'>▶️ Iniciar</button><button class="btn btn-sm" onclick="guiaPrever()"'+(_guia.dest.length?'':' disabled')+'>👁️ Ver rota</button><button class="btn btn-sm" onclick="guiaLimpar()">🗑️ Limpar</button><button class="btn btn-sm" onclick="guiaFechar()">Fechar</button></div>';
+    var m=guiaGrafo();h+='<div style="font-size:.68rem;color:var(--t3);margin-top:4px;">'+(m?'Usando '+guiaPolilinhas().length+' trecho(s) de trilhas gravadas como estrada.':'Sem trilhas gravadas: o guia usa linha reta.')+'</div>';
+  }
+  el.innerHTML=h;
+}
+function guiaAbrir(){initMapa();if(!_map){toast('Abra o mapa primeiro');return;}_guia.aberto=true;guiaPainel();guiaDesenhar(null);}
+function guiaFechar(){_guia.aberto=false;_guia.addModo=false;guiaSoltarClique();guiaPainel();}
+function guiaToggle(){if(_guia.aberto||_guia.ativo){if(_guia.ativo){guiaPainel();return;}guiaFechar();}else guiaAbrir();}
+function guiaSoltarClique(){if(_guia.clique&&_map){_map.off('click',_guia.clique);_guia.clique=null;}var c=document.getElementById('mapaLeaflet');if(c)c.style.cursor='';}
+function guiaModoAdd(){
+  _guia.addModo=!_guia.addModo;guiaSoltarClique();
+  if(_guia.addModo&&_map){_guia.clique=function(e){_guia.dest.push({lat:e.latlng.lat,lng:e.latlng.lng,nome:'Ponto no mapa'});guiaDesenhar(null);guiaPainel();};_map.on('click',_guia.clique);}
+  guiaPainel();
+}
+function guiaAddPonto(id){var p=db.pontos.find(function(x){return x.id===id;});if(!p)return;_guia.dest.push({lat:p.lat,lng:p.lng,nome:p.nome,pontoId:p.id});guiaDesenhar(null);guiaPainel();}
+function guiaRemover(i){_guia.dest.splice(i,1);guiaDesenhar(null);guiaPainel();}
+function guiaLimpar(){_guia.dest=[];_guia.idx=0;_guia.rota=null;guiaDesenhar(null);guiaPainel();}
+function guiaPrever(){
+  if(!_guia.dest.length)return;var rotas=[],ant=_navPos||[_guia.dest[0].lat,_guia.dest[0].lng],tot=0;
+  _guia.dest.forEach(function(d,i){var r=guiaTracar(ant,[d.lat,d.lng]);rotas.push(r);tot+=r.total;ant=[d.lat,d.lng];});
+  guiaDesenhar(rotas);
+  var pts=[];rotas.forEach(function(r){r.graf.concat(r.ini,r.fim).forEach(function(q){pts.push(q);});});
+  if(pts.length)_map.fitBounds(L.latLngBounds(pts).pad(0.2));
+  toast('Percurso total: '+guiaFmt(tot));
+}
+function guiaIniciar(){
+  if(!_guia.dest.length)return;
+  _guia.aberto=false;_guia.addModo=false;guiaSoltarClique();
+  _guia.ativo=true;_guia.idx=0;_guia.rota=null;
+  if(!_navSeguindo)navIniciarSeguir();
+  if(_navPos)guiaAtualizar(_navPos,true);
+  guiaPainel();
+}
+function guiaParar(){_guia.ativo=false;_guia.rota=null;guiaDesenhar(null);guiaPainel();toast('Guia encerrado');}
+function guiaPular(){if(_guia.idx<_guia.dest.length-1){_guia.idx++;_guia.rota=null;if(_navPos)guiaAtualizar(_navPos,true);guiaPainel();}else guiaChegou(true);}
+function guiaChegou(fim){
+  if(!fim&&_guia.idx<_guia.dest.length-1){toast('Chegou ao destino '+(_guia.idx+1)+'. Próximo: '+(_guia.dest[_guia.idx+1].nome||'ponto '+(_guia.idx+2)));_guia.idx++;_guia.rota=null;if(_navPos)guiaAtualizar(_navPos,true);}
+  else{toast('Chegou ao destino 🎉');_guia.ativo=false;_guia.rota=null;guiaDesenhar(null);}
+  guiaPainel();
+}
+// chamada a cada posição do GPS
+function guiaAtualizar(ll,forcar){
+  if(!_guia.ativo)return;var agora=Date.now();
+  var d=_guia.dest[_guia.idx];if(!d)return;
+  if(haversineM(ll[0],ll[1],d.lat,d.lng)<30){guiaChegou(false);return;}
+  var fora=true;
+  if(_guia.rota&&_guia.rota.graf.length){var pts=_guia.rota.graf;for(var i=0;i<pts.length;i++){if(haversineM(ll[0],ll[1],pts[i][0],pts[i][1])<40){fora=false;break;}}}
+  else if(_guia.rota)fora=false;
+  if(forcar||!_guia.rota||(fora&&agora-_guia.ultRota>8000)||agora-_guia.ultRota>30000){
+    _guia.rota=guiaTracar(ll,[d.lat,d.lng]);_guia.ultRota=agora;guiaDesenhar([_guia.rota]);
+  }
+  if(agora-_guia.ult>2000||forcar){_guia.ult=agora;guiaPainel();}
+}
 function navMarcarBotao(){
   var b=document.getElementById('btnSeguir');if(b)b.classList.toggle('on',_navSeguindo);
   var c=document.getElementById('btnBussola');if(c)c.classList.toggle('on',_navBussola);
@@ -2080,6 +2274,7 @@ function navAtualizar(ll,acc,gpsHead,speed){
   }
   if(_navSeguindo)_map.panTo(ll,{animate:true,duration:.5,noMoveStart:true});
   navAplicar();
+  if(_guia.ativo)guiaAtualizar(ll);
 }
 function navIniciarSeguir(){
   if(!navigator.geolocation){toast('GPS indisponível');return;}
