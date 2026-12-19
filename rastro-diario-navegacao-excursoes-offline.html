@@ -2139,7 +2139,7 @@ function guiaMetros(pts){var t=0;for(var i=1;i<pts.length;i++)t+=haversineM(pts[
 // caminho de 'de' até 'para': {graf:[latlng] sobre trilhas, ini:[..], fim:[..], total, fora}
 function guiaTracar(de,para){
   var m=guiaGrafo();
-  var reta={graf:[],ini:[de,para],fim:[],total:haversineM(de[0],de[1],para[0],para[1]),fora:haversineM(de[0],de[1],para[0],para[1]),semMalha:true};
+  var reta={todos:[de,para],graf:[],ini:[de,para],fim:[],total:haversineM(de[0],de[1],para[0],para[1]),fora:haversineM(de[0],de[1],para[0],para[1]),semMalha:true};
   if(!m)return reta;
   var s=m.proj(de),t=m.proj(para);
   var ini=guiaProximos(m,s[0],s[1],150)[0];if(!ini)return reta;
@@ -2150,7 +2150,81 @@ function guiaTracar(de,para){
   var graf=ids.map(function(i){return m.inv(m.nodes[i].x,m.nodes[i].y);});
   var a=[de,graf[0]],b=[graf[graf.length-1],para];
   var fora=guiaMetros(a)+guiaMetros(b);
-  return{graf:graf,ini:a,fim:b,total:guiaMetros(graf)+fora,fora:fora,semMalha:false};
+  return{todos:[de].concat(graf,[para]),graf:graf,ini:a,fim:b,total:guiaMetros(graf)+fora,fora:fora,semMalha:false};
+}
+/* ---------- voz e curva a curva (mesmo método do Vistoria) ---------- */
+var GV={voz:true,key:'guia_voz',S:null,cum:null,man:[],prog:0,anunc:{},kx:0,ky:0,lat0:0,lng0:0};
+function gvCarregar(key){GV.key=key;try{GV.voz=localStorage.getItem(key)!=='0';}catch(e){GV.voz=true;}}
+function gvFalaDist(m){
+  if(m>=1000){var k=Math.round(m/100)/10;return k===1?'um quilômetro':String(k).replace('.',',')+' quilômetros';}
+  return (m>=150?Math.round(m/50)*50:Math.round(m/10)*10)+' metros';
+}
+function gvFalar(txt){
+  if(!GV.voz||!window.speechSynthesis)return;
+  try{
+    window.speechSynthesis.cancel();
+    var u=new SpeechSynthesisUtterance(txt);u.lang='pt-BR';u.rate=1;
+    var vs=window.speechSynthesis.getVoices?window.speechSynthesis.getVoices():[];
+    var v=vs.filter(function(x){return /^pt[-_]BR/i.test(x.lang);})[0]||vs.filter(function(x){return /^pt/i.test(x.lang);})[0];
+    if(v)u.voice=v;
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+function gvAlternarVoz(){
+  GV.voz=!GV.voz;try{localStorage.setItem(GV.key,GV.voz?'1':'0');}catch(e){}
+  if(!GV.voz&&window.speechSynthesis){try{window.speechSynthesis.cancel();}catch(e){}}else gvFalar('Voz ligada.');
+}
+function gvRumo(a,b){return (Math.atan2(b[0]-a[0],b[1]-a[1])*180/Math.PI+360)%360;}
+function gvPrepararRota(pts){
+  GV.S=null;GV.man=[];GV.prog=0;GV.anunc={};if(!pts||pts.length<2)return;
+  GV.lat0=pts[0][0];GV.lng0=pts[0][1];GV.kx=111320*Math.cos(GV.lat0*Math.PI/180);GV.ky=110540;
+  var P=pts.map(function(q){return[(q[1]-GV.lng0)*GV.kx,(q[0]-GV.lat0)*GV.ky];});
+  var S=[P[0].slice()],resto=10;
+  for(var i=1;i<P.length;i++){
+    var a=P[i-1],b=P[i],L2=Math.sqrt((b[0]-a[0])*(b[0]-a[0])+(b[1]-a[1])*(b[1]-a[1])),pos=resto;
+    while(pos<=L2){S.push([a[0]+(b[0]-a[0])*pos/L2,a[1]+(b[1]-a[1])*pos/L2]);pos+=10;}
+    resto=pos-L2;
+  }
+  var u=P[P.length-1],l=S[S.length-1];if(Math.abs(u[0]-l[0])+Math.abs(u[1]-l[1])>1)S.push(u.slice());
+  GV.S=S;GV.cum=[0];
+  for(var j=1;j<S.length;j++)GV.cum.push(GV.cum[j-1]+Math.sqrt((S[j][0]-S[j-1][0])*(S[j][0]-S[j-1][0])+(S[j][1]-S[j-1][1])*(S[j][1]-S[j-1][1])));
+  GV.man=gvManobras(S);
+}
+function gvManobras(S){
+  var n=S.length,man=[],K=3,i=K;
+  function delta(k){var hi=gvRumo(S[k-K],S[k]),ho=gvRumo(S[k],S[k+K]);var d=ho-hi;while(d>180)d-=360;while(d<-180)d+=360;return d;}
+  while(i<n-K){
+    if(Math.abs(delta(i))>=40){
+      var pico=i,pd=delta(i),j=i;
+      while(j<n-K&&Math.abs(delta(j))>=40){if(Math.abs(delta(j))>Math.abs(pd)){pd=delta(j);pico=j;}j++;}
+      var ad=Math.abs(pd),lado=pd>0?'direita':'esquerda',tipo=ad>=135?'retorno':(ad>=60?'vire':'leve');
+      man.push({id:man.length,k:pico,delta:pd,tipo:tipo,
+        texto:tipo==='retorno'?'faça o retorno':(tipo==='leve'?'vire levemente à '+lado:'vire à '+lado),
+        seta:tipo==='retorno'?'↩':(tipo==='leve'?(pd>0?'↗':'↖'):(pd>0?'↱':'↰'))});
+      i=j+1;
+    }else i++;
+  }
+  return man;
+}
+// avança o progresso sobre o caminho; devolve {rest, desvio} em metros
+function gvProgresso(ll){
+  if(!GV.S)return null;
+  var x=(ll[1]-GV.lng0)*GV.kx,y=(ll[0]-GV.lat0)*GV.ky,best=GV.prog,bd=Infinity,fim=Math.min(GV.S.length-1,GV.prog+80);
+  for(var i=GV.prog;i<=fim;i++){var d=Math.sqrt((GV.S[i][0]-x)*(GV.S[i][0]-x)+(GV.S[i][1]-y)*(GV.S[i][1]-y));if(d<bd){bd=d;best=i;}}
+  if(bd<60)GV.prog=best;
+  return{rest:GV.cum[GV.cum.length-1]-GV.cum[GV.prog],desvio:bd};
+}
+function gvProx(){
+  if(!GV.S)return null;
+  for(var i=0;i<GV.man.length;i++)if(GV.cum[GV.man[i].k]>GV.cum[GV.prog]+3)return{m:GV.man[i],d:GV.cum[GV.man[i].k]-GV.cum[GV.prog]};
+  return null;
+}
+function gvAnunciar(){
+  var p=gvProx();if(!p)return;var pm=p.m,d=p.d;
+  var a=GV.anunc[pm.id]||(GV.anunc[pm.id]={});
+  if(d<=40){if(!a.c){a.a=a.b=a.c=1;gvFalar('Agora, '+pm.texto+'.');try{if(navigator.vibrate)navigator.vibrate(200);}catch(e){}}}
+  else if(d<=150){if(!a.b){a.a=a.b=1;gvFalar('Em '+gvFalaDist(d)+', '+pm.texto+'.');}}
+  else if(d<=400){if(!a.a){a.a=1;gvFalar('Em '+gvFalaDist(d)+', '+pm.texto+'.');}}
 }
 function guiaFmt(m){return m>=1000?(m/1000).toFixed(1).replace('.',',')+' km':Math.max(10,Math.round(m/10)*10)+' m';}
 function guiaCamada(){if(!_map)return null;if(!_guia.cam)_guia.cam=L.layerGroup().addTo(_map);return _guia.cam;}
@@ -2171,6 +2245,7 @@ function guiaPainelEl(){
     var w=document.getElementById('mapaWrap');if(w)w.appendChild(el);}
   return el;
 }
+gvCarregar('rastro_guia_voz');
 function guiaPainel(){
   var el=guiaPainelEl();atualizarChipsMapa();
   if(!_guia.aberto&&!_guia.ativo){el.style.display='none';return;}
@@ -2181,7 +2256,8 @@ function guiaPainel(){
     h+='<div style="font-weight:800;">🧭 Destino '+(_guia.idx+1)+' de '+_guia.dest.length+(d&&d.nome?' · '+escH(d.nome):'')+'</div>';
     if(rr)h+='<div style="font-size:1.1rem;font-weight:800;margin:3px 0;">'+guiaFmt(rr.total)+(rr.semMalha?' <span style="font-size:.7rem;font-weight:600;color:var(--t3);">(sem trilhas aqui: linha reta)</span>':(rr.fora>30?' <span style="font-size:.7rem;font-weight:600;color:var(--t3);">('+guiaFmt(rr.fora)+' fora das trilhas)</span>':''))+(rumo!=null?' <span style="display:inline-block;transform:rotate('+Math.round(rumo)+'deg)">⬆</span>':'')+'</div>';
     else h+='<div style="color:var(--t3);">Aguardando o GPS…</div>';
-    h+='<div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-sm" onclick="guiaPular()">⏭️ Pular</button><button class="btn btn-sm" onclick="guiaParar()">⏹️ Parar</button></div>';
+    var px=gvProx();if(px)h+='<div style="font-size:1rem;font-weight:700;margin:2px 0;">'+px.m.seta+' '+px.m.texto+' em '+guiaFmt(px.d)+'</div>';
+    h+='<div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-sm" onclick="gvAlternarVoz();guiaPainel()">'+(GV.voz?'🔊 Voz':'🔇 Voz')+'</button><button class="btn btn-sm" onclick="guiaPular()">⏭️ Pular</button><button class="btn btn-sm" onclick="guiaParar()">⏹️ Parar</button></div>';
   }else{
     h+='<div style="font-weight:800;margin-bottom:4px;">🧭 Ir para…</div>';
     if(!_guia.dest.length)h+='<div style="color:var(--t3);margin-bottom:4px;">Marque um ou mais destinos. Com vários, o app guia de um ao outro, na ordem.</div>';
@@ -2189,7 +2265,7 @@ function guiaPainel(){
     var pts=db.pontos.filter(function(p){return p.lat&&p.lng;});
     h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;"><button class="btn btn-sm'+(_guia.addModo?' btn-pri':'')+'" onclick="guiaModoAdd()">'+(_guia.addModo?'👆 Toque no mapa…':'➕ Marcar no mapa')+'</button>'+
       (pts.length?'<select id="guiaSelPonto" onchange="guiaAddPonto(this.value)" style="max-width:150px;"><option value="">📌 Ponto salvo…</option>'+pts.map(function(p){return'<option value="'+p.id+'">'+escH(p.nome)+'</option>';}).join('')+'</select>':'')+'</div>';
-    h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"><button class="btn btn-pri btn-sm" onclick="guiaIniciar()"'+(_guia.dest.length?'':' disabled')+'>▶️ Iniciar</button><button class="btn btn-sm" onclick="guiaPrever()"'+(_guia.dest.length?'':' disabled')+'>👁️ Ver rota</button><button class="btn btn-sm" onclick="guiaLimpar()">🗑️ Limpar</button><button class="btn btn-sm" onclick="guiaFechar()">Fechar</button></div>';
+    h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"><button class="btn btn-pri btn-sm" onclick="guiaIniciar()"'+(_guia.dest.length?'':' disabled')+'>▶️ Iniciar</button><button class="btn btn-sm" onclick="guiaPrever()"'+(_guia.dest.length?'':' disabled')+'>👁️ Ver rota</button><button class="btn btn-sm" onclick="gvAlternarVoz();guiaPainel()">'+(GV.voz?'🔊 Voz':'🔇 Voz')+'</button><button class="btn btn-sm" onclick="guiaLimpar()">🗑️ Limpar</button><button class="btn btn-sm" onclick="guiaFechar()">Fechar</button></div>';
     var m=guiaGrafo();h+='<div style="font-size:.68rem;color:var(--t3);margin-top:4px;">'+(m?'Usando '+guiaPolilinhas().length+' trecho(s) de trilhas gravadas como estrada.':'Sem trilhas gravadas: o guia usa linha reta.')+'</div>';
   }
   el.innerHTML=h;
@@ -2217,16 +2293,17 @@ function guiaPrever(){
 function guiaIniciar(){
   if(!_guia.dest.length)return;
   _guia.aberto=false;_guia.addModo=false;guiaSoltarClique();
-  _guia.ativo=true;_guia.idx=0;_guia.rota=null;
+  _guia.ativo=true;_guia.idx=0;_guia.rota=null;_guia.falou=-1;
+  gvFalar('Guia iniciado.');
   if(!_navSeguindo)navIniciarSeguir();
   if(_navPos)guiaAtualizar(_navPos,true);
   guiaPainel();
 }
-function guiaParar(){_guia.ativo=false;_guia.rota=null;guiaDesenhar(null);guiaPainel();toast('Guia encerrado');}
+function guiaParar(){gvFalar('Guia encerrado.');_guia.ativo=false;_guia.rota=null;guiaDesenhar(null);guiaPainel();toast('Guia encerrado');}
 function guiaPular(){if(_guia.idx<_guia.dest.length-1){_guia.idx++;_guia.rota=null;if(_navPos)guiaAtualizar(_navPos,true);guiaPainel();}else guiaChegou(true);}
 function guiaChegou(fim){
-  if(!fim&&_guia.idx<_guia.dest.length-1){toast('Chegou ao destino '+(_guia.idx+1)+'. Próximo: '+(_guia.dest[_guia.idx+1].nome||'ponto '+(_guia.idx+2)));_guia.idx++;_guia.rota=null;if(_navPos)guiaAtualizar(_navPos,true);}
-  else{toast('Chegou ao destino 🎉');_guia.ativo=false;_guia.rota=null;guiaDesenhar(null);}
+  if(!fim&&_guia.idx<_guia.dest.length-1){gvFalar('Você chegou ao destino '+(_guia.idx+1)+'. Próximo destino.');toast('Chegou ao destino '+(_guia.idx+1)+'. Próximo: '+(_guia.dest[_guia.idx+1].nome||'ponto '+(_guia.idx+2)));_guia.idx++;_guia.rota=null;if(_navPos)guiaAtualizar(_navPos,true);}
+  else{gvFalar('Você chegou ao destino.');toast('Chegou ao destino 🎉');_guia.ativo=false;_guia.rota=null;guiaDesenhar(null);}
   guiaPainel();
 }
 // chamada a cada posição do GPS
@@ -2238,8 +2315,13 @@ function guiaAtualizar(ll,forcar){
   if(_guia.rota&&_guia.rota.graf.length){var pts=_guia.rota.graf;for(var i=0;i<pts.length;i++){if(haversineM(ll[0],ll[1],pts[i][0],pts[i][1])<40){fora=false;break;}}}
   else if(_guia.rota)fora=false;
   if(forcar||!_guia.rota||(fora&&agora-_guia.ultRota>8000)||agora-_guia.ultRota>30000){
+    var recalc=!!_guia.rota&&fora&&!forcar;
     _guia.rota=guiaTracar(ll,[d.lat,d.lng]);_guia.ultRota=agora;guiaDesenhar([_guia.rota]);
+    gvPrepararRota(_guia.rota.todos);
+    if(recalc)gvFalar('Recalculando. '+guiaFmt(_guia.rota.total)+' até o destino.');
+    else if(_guia.falou!==_guia.idx){_guia.falou=_guia.idx;gvFalar((_guia.rota.semMalha?'Sem trilhas gravadas aqui, seguindo em linha reta. ':'')+guiaFmt(_guia.rota.total)+' até o destino.');}
   }
+  gvProgresso(ll);gvAnunciar();
   if(agora-_guia.ult>2000||forcar){_guia.ult=agora;guiaPainel();}
 }
 function navMarcarBotao(){
