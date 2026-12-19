@@ -2706,18 +2706,6 @@ carregarDb();
 restaurarExcursaoAtiva();
 restaurarViagemAtiva();
 (function(){var c=document.getElementById("chkTelaAcesa");if(c)c.checked=telaAcesaLigada();})();
-// DADOS DE TESTE — remover após verificar
-(function(){
-  if(db.viagens.length||db.pontos.length) return; // só injeta se vazio
-  db.viagens=[{id:'abc123',nome:'Passeio Serra Catarinense',obs:'Dia lindo, estrada boa, muito verde',inicio:1753900000000,fim:1753907200000,trilha:[{lat:-27.6750,lng:-49.0130,ts:1753900000000},{lat:-27.6780,lng:-49.0200,ts:1753901000000},{lat:-27.6820,lng:-49.0310,ts:1753902000000},{lat:-27.6890,lng:-49.0450,ts:1753903000000},{lat:-27.6950,lng:-49.0600,ts:1753904000000},{lat:-27.7010,lng:-49.0750,ts:1753905000000},{lat:-27.7080,lng:-49.0900,ts:1753906000000}]}];
-  db.pontos=[
-    {id:'p1',nome:'Trevo de Rancho Queimado',cat:'estrada',desc:'Trevo principal, boa referência para entrar na Serra',foto:null,lat:-27.6750,lng:-49.0130,viagemId:'abc123',viagemNome:'Passeio Serra Catarinense',dt:'2026-07-31T09:00:00Z'},
-    {id:'p2',nome:'Cachoeira do Vale',cat:'agua',desc:'Cachoeira linda, água gelada, acesso fácil pela estrada de terra',foto:null,lat:-27.6820,lng:-49.0310,viagemId:'abc123',viagemNome:'Passeio Serra Catarinense',dt:'2026-07-31T09:30:00Z'},
-    {id:'p3',nome:'Mirante da Serra',cat:'vista',desc:'Vista incrível do vale, dá pra ver Florianópolis em dia claro',foto:null,lat:-27.6950,lng:-49.0600,viagemId:'abc123',viagemNome:'Passeio Serra Catarinense',dt:'2026-07-31T10:15:00Z'},
-    {id:'p4',nome:'Restaurante da Dona Maria',cat:'comida',desc:'Almoço típico, galinhada caipira, preço justo',foto:null,lat:-27.7080,lng:-49.0900,viagemId:'abc123',viagemNome:'Passeio Serra Catarinense',dt:'2026-07-31T12:00:00Z'},
-  ];
-  salvarDb();
-})();
 renderPontos();
 // Banner de viagem ativa (recuperar do localStorage se houver)
 document.getElementById('tripBanner').style.display='none';
