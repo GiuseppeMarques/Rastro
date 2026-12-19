@@ -502,6 +502,10 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
 
   <!-- ══ MAPA ══ -->
   <div class="scr" id="scr-mapa">
+    <div style="padding:10px 14px 0;display:flex;gap:6px;flex-wrap:wrap;">
+      <div class="tile-chip" id="mc-tela" onclick="telaChipToggle()" title="Manter a tela acesa">🔆 Tela acesa</div>
+      <div class="tile-chip" id="mc-grav" onclick="mapaGravarToggle()" title="Gravar um percurso avulso sem sair do mapa">⏺️ Gravar percurso</div>
+    </div>
     <div style="padding:10px 14px 6px;display:flex;gap:6px;flex-wrap:wrap;">
       <div class="tile-chip on" id="tc-sc" style="display:none;">📦 Mapa SC</div>
       <div class="tile-chip" id="tc-rel" onclick="relToggle()">🏔️ Relevo</div>
@@ -826,11 +830,26 @@ var _telaLock=null,TELA_KEY='rastro_tela_acesa';
 function telaAcesaLigada(){try{return localStorage.getItem(TELA_KEY)!=='0';}catch(e){return true;}}
 function manterTelaAcesa(){
   if(!telaAcesaLigada()||!navigator.wakeLock||_telaLock)return;
-  navigator.wakeLock.request('screen').then(function(l){_telaLock=l;l.addEventListener('release',function(){_telaLock=null;});}).catch(function(){});
+  navigator.wakeLock.request('screen').then(function(l){_telaLock=l;atualizarChipsMapa();l.addEventListener('release',function(){_telaLock=null;atualizarChipsMapa();});}).catch(function(){});
 }
-function soltarTela(){try{if(_telaLock){_telaLock.release();_telaLock=null;}}catch(e){}}
-function setTelaAcesa(v){try{localStorage.setItem(TELA_KEY,v?'1':'0');}catch(e){}if(v&&viagemAtiva)manterTelaAcesa();else soltarTela();}
-document.addEventListener('visibilitychange',function(){if(!document.hidden&&viagemAtiva)manterTelaAcesa();});
+function soltarTela(){try{if(_telaLock){_telaLock.release();_telaLock=null;}}catch(e){}atualizarChipsMapa();}
+var _telaManual=false;
+function telaPrecisa(){return !!(viagemAtiva||_telaManual||(typeof _navSeguindo!=='undefined'&&_navSeguindo));}
+function setTelaAcesa(v){try{localStorage.setItem(TELA_KEY,v?'1':'0');}catch(e){}if(v&&telaPrecisa())manterTelaAcesa();else soltarTela();var c=document.getElementById('chkTelaAcesa');if(c)c.checked=!!v;}
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&telaPrecisa())manterTelaAcesa();});
+// botão do mapa: liga/desliga a tela acesa na hora (vale também para navegar sem viagem gravando)
+function telaChipToggle(){
+  if(_telaLock){_telaManual=false;setTelaAcesa(false);toast('Tela volta a apagar normalmente');return;}
+  _telaManual=true;setTelaAcesa(true);manterTelaAcesa();toast('Tela acesa enquanto o app estiver aberto');
+}
+// botão do mapa: inicia/encerra um percurso avulso sem sair do mapa
+function mapaGravarToggle(){if(viagemAtiva){encerrarViagem();}else{iniciarViagem(true);}}
+function atualizarChipsMapa(){
+  var a=document.getElementById('mc-tela'),g=document.getElementById('mc-grav');
+  if(a)a.classList.toggle('on',!!_telaLock);
+  if(g){g.classList.toggle('on',!!viagemAtiva);
+    g.textContent=viagemAtiva?('⏹️ Encerrar · '+(typeof fmtKm==='function'&&viagemAtiva.buffer?fmtKm(kmDaTrilha(viagemAtiva.buffer)):'')):'⏺️ Gravar percurso';}
+}
 var editandoPontoId=null, editandoViagemId=null, modoRota='driving', rotaPontos=[];
 var custosViagemId=null, mochilaViagemId=null;
 var fotoTemp=null, catSel='outro', catFiltro='';
@@ -1196,8 +1215,8 @@ function registrarHistoricoMochila(ex){
   db.historicoMochila.push({excursaoId:ex.id,tipoViagem:ex.tipoMochila,dias:ex.dias,pecas:pecas});
 }
 function abrirModalNovaViagem(){iniciarViagem();}
-function iniciarViagem(){
-  var nome='Viagem de '+new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'short'});
+function iniciarViagem(ficarNoMapa){
+  var nome=(ficarNoMapa===true?'Percurso de ':'Viagem de ')+new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'short'});
   if(excursaoAtiva){
     var nTrechos=db.viagens.filter(function(v){return v.excursaoId===excursaoAtiva.id;}).length
       +(viagemAtiva&&viagemAtiva.excursaoId===excursaoAtiva.id?1:0);
@@ -1221,16 +1240,17 @@ function iniciarViagem(){
     el.textContent=(h?String(h).padStart(2,'0')+':':'')+String(m%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
     var elKm=document.getElementById('trilhaKmAtivo');
     if(elKm)elKm.textContent=fmtKm(kmDaTrilha(viagemAtiva.buffer));
-    atualizarStatusGps();
+    atualizarStatusGps();atualizarChipsMapa();
   },1000);
   // Fechar modal se estiver aberto (compatibilidade)
   var ovNV = document.getElementById('ovNovaViagem');
   if(ovNV) ovNV.classList.remove('on');
   // Ir direto para a aba Trilha e mostrar estado ativo
-  irTela('trilha', document.querySelector('.nav-btn[data-s="trilha"]'));
+  if(ficarNoMapa!==true) irTela('trilha', document.querySelector('.nav-btn[data-s="trilha"]'));
   // Segundo render com delay para garantir que o estado ativo aparece
   setTimeout(function(){ renderTrilha(); }, 100);
-  toast('Viagem iniciada! Boa jornada 🐾');
+  atualizarChipsMapa();
+  toast(ficarNoMapa===true?'Percurso iniciado. Toque em Encerrar quando terminar 🐾':'Viagem iniciada! Boa jornada 🐾');
 }
 function abrirViagemAtiva(){irTela('trilha',document.querySelector('.nav-btn[data-s="trilha"]'));}
 
@@ -1313,7 +1333,7 @@ function salvarViagem(){
   db.viagens.push(v);
   salvarDb();
   limparViagemAtiva();
-  viagemAtiva=null;
+  viagemAtiva=null;atualizarChipsMapa();
   fecharModal('ovEncerrar');
   renderTrilha();renderDiario();renderMapaTrilha();
   document.getElementById('tripBanner').style.display='none';
@@ -2064,7 +2084,7 @@ function navAtualizar(ll,acc,gpsHead,speed){
 function navIniciarSeguir(){
   if(!navigator.geolocation){toast('GPS indisponível');return;}
   initMapa();if(!_map){toast('Abra o mapa primeiro');return;}
-  _navSeguindo=true;navMarcarBotao();
+  _navSeguindo=true;navMarcarBotao();manterTelaAcesa();
   navLigarSensor();
   navigator.geolocation.getCurrentPosition(function(pos){
     var ll=[pos.coords.latitude,pos.coords.longitude];
@@ -2077,7 +2097,7 @@ function navIniciarSeguir(){
     },function(){},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
   }
 }
-function navPararSeguir(){_navSeguindo=false;navMarcarBotao();}
+function navPararSeguir(){_navSeguindo=false;navMarcarBotao();if(!telaPrecisa())soltarTela();}
 function navSeguirToggle(){
   if(!_navSeguindo){navIniciarSeguir();return;}
   if(_navBussola){navDesativarBussola();return;} // sai do giro, continua seguindo
