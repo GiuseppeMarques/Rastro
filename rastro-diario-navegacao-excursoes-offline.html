@@ -16,6 +16,23 @@
 <meta name="apple-mobile-web-app-title" content="Rastro">
 <meta name="theme-color" content="#1B4332">
 <script>
+// Atualização: compara o número da versão com o do servidor (sem usar cache); se for diferente,
+// apaga só o cache do app (não mexe nos seus dados) e recarrega. Toque no número da versão para forçar.
+function atualizarApp(silencioso){
+  var el=document.getElementById('appVersao');if(!el)return;
+  if(!silencioso)toast('Buscando atualização…');
+  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
+    var m=t.match(/id="appVersao"[^>]*>(v[0-9]+)</),nova=m?m[1]:null,atual=el.textContent.trim();
+    if(!nova||nova===atual){if(!silencioso)toast('Já está na versão mais recente ('+atual+')');return;}
+    if(typeof viagemAtiva!=='undefined'&&viagemAtiva){toast('Há versão nova ('+nova+'). Encerre a viagem e toque no número da versão.');return;}
+    var rs=navigator.serviceWorker&&navigator.serviceWorker.getRegistrations?navigator.serviceWorker.getRegistrations():Promise.resolve([]);
+    rs.then(function(l){return Promise.all(l.map(function(r){return r.unregister();}));})
+      .then(function(){return window.caches?caches.keys():[];})
+      .then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k);}));})
+      .then(function(){toast('Atualizando para '+nova+'…');setTimeout(function(){location.replace(location.pathname+'?v='+nova.slice(1)+'-'+Date.now());},500);});
+  }).catch(function(){if(!silencioso)toast('Sem internet para buscar a atualização');});
+}
+window.addEventListener('load',function(){try{if(/[?&]v=/.test(location.search))history.replaceState(null,'',location.pathname);}catch(e){}setTimeout(function(){if(navigator.onLine)atualizarApp(true);},2500);});
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw-rastro.js',{scope:location.pathname}).catch(function(){});
 }
@@ -406,7 +423,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
     <div class="logo">🧭 RASTRO</div>
     <div class="sub">Seu diário de viagens</div>
   </div>
-  <div id="appVersao" style="margin-left:auto;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v13</div>
+  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:auto;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v14</div>
 </div>
 <div id="tripBanner" onclick="abrirViagemAtiva()">
   🟢 <span id="tripBannerNome">Viagem em andamento</span> — toque para continuar

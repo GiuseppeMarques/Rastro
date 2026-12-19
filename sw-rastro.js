@@ -2,7 +2,7 @@
 // pra o mapa funcionar mesmo sem internet depois da primeira visita.
 // Os blocos (tiles) do mapa NÃO passam por aqui — o app cuida deles
 // direto via IndexedDB (ver módulo "MAPA OFFLINE" no HTML).
-var CACHE_NAME = 'rastro-shell-v13';
+var CACHE_NAME = 'rastro-shell-v14';
 var PRECACHE_URLS = [
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
@@ -60,12 +60,12 @@ self.addEventListener('fetch', function (event) {
   if (req.mode === 'navigate') {
     // Network-first pro próprio HTML, com fallback pro cache se cair a internet
     event.respondWith(
-      fetch(req).then(function (resp) {
+      fetch(req.url, { cache: 'no-store' }).then(function (resp) {
         var clone = resp.clone();
-        caches.open(CACHE_NAME).then(function (cache) { cache.put(req, clone); });
+        caches.open(CACHE_NAME).then(function (cache) { cache.put(new Request(req.url.split('?')[0]), clone); });
         return resp;
       }).catch(function () {
-        return caches.match(req);
+        return caches.match(req, { ignoreSearch: true });
       })
     );
     return;
