@@ -423,7 +423,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
     <div class="logo">🧭 RASTRO</div>
     <div class="sub">Seu diário de viagens</div>
   </div>
-  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:auto;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v15</div>
+  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:auto;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v16</div>
 </div>
 <div id="tripBanner" onclick="abrirViagemAtiva()">
   🟢 <span id="tripBannerNome">Viagem em andamento</span> — toque para continuar
@@ -525,25 +525,28 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
       <div class="tile-chip" id="mc-guia" onclick="guiaToggle()" title="Ir até um ou mais pontos usando as trilhas gravadas">🧭 Ir para</div>
       <div class="tile-chip" id="mc-grav" onclick="mapaGravarToggle()" title="Gravar um percurso avulso sem sair do mapa">⏺️ Gravar percurso</div>
     </div>
-    <div style="padding:10px 14px 6px;display:flex;gap:6px;flex-wrap:wrap;">
-      <div class="tile-chip on" id="tc-sc" style="display:none;">📦 Mapa SC</div>
-      <div class="tile-chip" id="tc-rel" onclick="relToggle()">🏔️ Relevo</div>
-      <div class="tile-chip" onclick="abrirMapaOffline()" style="margin-left:auto;">📥 Mapa de SC</div>
-    </div>
-    <div style="padding:0 14px 6px;display:flex;gap:6px;flex-wrap:wrap;" id="mapaEscopoRow">
-      <div class="chip on" id="me-tudo" onclick="setMapaEscopo('tudo')">🌎 Tudo</div>
-      <div class="chip" id="me-excursao" onclick="setMapaEscopo('excursao')">🎒 Excursão</div>
-      <div class="chip" id="me-dia" onclick="setMapaEscopo('dia')">📅 Dia</div>
-      <div class="chip" id="me-trecho" onclick="setMapaEscopo('trecho')">🐾 Trecho</div>
-    </div>
-    <div style="padding:0 14px 6px;display:flex;gap:6px;flex-wrap:wrap;">
-      <div class="chip on" id="mc-trilhas" onclick="toggleCamada('trilhas')">👁️ Trilhas</div>
-      <div class="chip on" id="mc-pontos" onclick="toggleCamada('pontos')">📍 Pontos</div>
-    </div>
-    <div style="padding:0 14px 6px;display:flex;gap:6px;flex-wrap:wrap;">
-      <div class="tile-chip" onclick="mapaFitAll()">📐 Ver tudo</div>
-      <div class="tile-chip" onclick="mapaZoom(-27.5,-50.5,7)">🗺️ SC</div>
-      <div class="tile-chip" onclick="mapaZoom(-27.67,-49.01,11)">📍 Rancho Q.</div>
+    <div style="padding:8px 14px 6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+      <div class="tile-chip on" id="tc-sc" onclick="scChipToggle()" title="Usar o mapa de Santa Catarina guardado no aparelho (sem internet)">📦 Mapa SC offline</div>
+      <details id="mapaFiltros" style="flex:1;min-width:140px;">
+        <summary class="tile-chip" style="display:inline-block;list-style:none;">⚙️ Filtros e zoom</summary>
+        <div style="padding:8px 0 0;display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;" id="mapaEscopoRow">
+            <div class="chip on" id="me-tudo" onclick="setMapaEscopo('tudo')">🌎 Tudo</div>
+            <div class="chip" id="me-excursao" onclick="setMapaEscopo('excursao')">🎒 Excursão</div>
+            <div class="chip" id="me-dia" onclick="setMapaEscopo('dia')">📅 Dia</div>
+            <div class="chip" id="me-trecho" onclick="setMapaEscopo('trecho')">🐾 Trecho</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <div class="chip on" id="mc-trilhas" onclick="toggleCamada('trilhas')">👁️ Trilhas</div>
+            <div class="chip on" id="mc-pontos" onclick="toggleCamada('pontos')">📍 Pontos</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <div class="tile-chip" onclick="mapaFitAll()">📐 Ver tudo</div>
+            <div class="tile-chip" onclick="mapaZoom(-27.5,-50.5,7)">🗺️ SC</div>
+            <div class="tile-chip" onclick="mapaZoom(-27.67,-49.01,11)">📍 Rancho Q.</div>
+          </div>
+        </div>
+      </details>
     </div>
     <div id="mapaWrap">
       <div id="mapaLeaflet"></div>
@@ -554,12 +557,11 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
     </div>
   </div>
 
-  <!-- MODAL MAPA OFFLINE -->
-  <div class="overlay" id="ovMapaOffline">
-    <div class="sheet">
-      <div class="sheet-handle"></div>
-      <div class="sheet-head"><h2>📥 Mapa de Santa Catarina</h2><button class="close-btn" onclick="fecharMapaOffline()">✕</button></div>
-      <div class="sheet-body">
+  <!-- ══ DOWNLOADS ══ -->
+  <div class="scr" id="scr-downloads">
+    <div class="sec-title">⬇️ Downloads</div>
+    <div style="padding:0 14px 12px;font-size:.8rem;color:var(--t2);line-height:1.45;">Tudo o que se baixa ou se importa fica aqui. Depois de instalados, o mapa de SC e o relevo funcionam <b>sem internet</b>. No mapa, o botão <b>📦 Mapa SC offline</b> liga e desliga o uso desse mapa.</div>
+    <div style="padding:0 14px;">
         <div style="background:var(--bg);border-radius:10px;padding:10px 12px;margin-bottom:14px;">
           <div style="font-size:.85rem;font-weight:800;margin-bottom:6px;">📦 Mapa de Santa Catarina inteiro (o mesmo do Vistoria)</div>
           <div id="scStatus" style="font-size:.78rem;color:var(--t2);margin-bottom:8px;"></div>
@@ -570,6 +572,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
         </div>
         <div style="background:var(--bg);border-radius:10px;padding:10px 12px;margin-bottom:14px;">
           <div style="font-size:.85rem;font-weight:800;margin-bottom:6px;">🏔️ Relevo de Santa Catarina (opcional)</div>
+          <div class="tile-chip" id="tc-rel" onclick="relToggle()" style="display:inline-block;margin-bottom:8px;">🏔️ Mostrar relevo no mapa</div>
           <div id="relStatus" style="font-size:.78rem;color:var(--t2);margin-bottom:8px;"></div>
           <input type="file" id="relInput" accept=".pmtiles" style="display:none" onchange="relImportar(this)">
           <button class="btn btn-pri" onclick="document.getElementById('relInput').click()">⬆️ Importar relevo de SC (.pmtiles)</button>
@@ -580,6 +583,10 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
             Passe o arquivo <b>relevo-sc.pmtiles</b> para o celular e use "Importar". O relevo aparece como sombreado sobre o mapa e funciona sem internet.</div>
           </details>
         </div>
+      <div style="background:var(--bg);border-radius:10px;padding:10px 12px;margin-bottom:14px;">
+        <div style="font-size:.85rem;font-weight:800;margin-bottom:6px;">🔄 Aplicativo</div>
+        <div style="font-size:.78rem;color:var(--t2);margin-bottom:8px;">Versão instalada: <b id="dlVersao"></b>. O app confere sozinho ao abrir; use o botão para forçar.</div>
+        <button class="btn btn-pri" onclick="atualizarApp(false)">🔄 Buscar atualização</button>
       </div>
     </div>
   </div>
@@ -635,6 +642,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
   <button class="nav-btn" data-s="mapa" onclick="irTela('mapa',this)"><span class="ic">🗺️</span>Mapa</button>
   <button class="nav-btn" data-s="rota" onclick="irTela('rota',this)"><span class="ic">🛣️</span>Rota</button>
   <button class="nav-btn" data-s="diario" onclick="irTela('diario',this)"><span class="ic">📔</span>Diário</button>
+  <button class="nav-btn" data-s="downloads" onclick="irTela('downloads',this)"><span class="ic">⬇️</span>Downloads</button>
 </nav>
 
 <!-- FAB -->
@@ -1036,12 +1044,14 @@ function irTela(nome, btn){
   else if(nome==='mapa'){fab.style.display='none';}
   else if(nome==='rota'){fab.style.display='none';}
   else if(nome==='diario'){fab.style.display='none';}
+  else{fab.style.display='none';}
   // Render
   if(nome==='pontos') renderPontos();
   if(nome==='trilha') renderTrilha();
   if(nome==='mapa'){initMapa();setTimeout(function(){if(_map)_map.invalidateSize();renderMapaPontos();renderMapaTrilha();},150);}
   if(nome==='rota') renderRota();
   if(nome==='diario') renderDiario();
+  if(nome==='downloads'){renderScStatus();renderRelStatus();var dv=document.getElementById('dlVersao'),av=document.getElementById('appVersao');if(dv&&av)dv.textContent=av.textContent;}
 }
 function fabAct(){
   var tela=document.querySelector('.scr.on');
@@ -1473,11 +1483,8 @@ function selecionarRaio(r){
   [10,25,50].forEach(function(x){var el=document.getElementById('raio-'+x);if(el)el.classList.toggle('on',x===r);});
   atualizarPreviewRegiao();
 }
-function abrirMapaOffline(){
-  renderScStatus();renderRelStatus();
-  abrirModal('ovMapaOffline');
-}
-function fecharMapaOffline(){fecharModal('ovMapaOffline');}
+function abrirMapaOffline(){irTela('downloads',document.querySelector('.nav-btn[data-s="downloads"]'));}
+function fecharMapaOffline(){}
 function selecionarCentroModo(modo){
   centroModo=modo;
   ['mapa','gps','manual'].forEach(function(m){var el=document.getElementById('centro-'+m);if(el)el.classList.toggle('on',m===modo);});
@@ -1617,7 +1624,9 @@ function apagarMapasOffline(){
 // Fica guardado no aparelho (IndexedDB). Usa o MESMO banco do Vistoria ('vistoriaMapaSC'):
 // como os dois apps estão no mesmo site (giuseppemarques.github.io), se o mapa já foi
 // importado no Vistoria neste celular, o Rastro já enxerga sem importar de novo.
-var SC_DB='vistoriaMapaSC',scAtual=null,tileAtual='rua';
+var SC_DB='vistoriaMapaSC',scAtual=null,_scCarregado=false;
+function prefSc(){try{return localStorage.getItem('rastro_mapa_sc')!=='0';}catch(e){return true;}}
+var tileAtual=prefSc()?'sc':'rua';
 function scDB(){return new Promise(function(res,rej){var r=indexedDB.open(SC_DB,1);r.onupgradeneeded=function(){r.result.createObjectStore('arq');};r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};});}
 function scGet(){return scDB().then(function(d){return new Promise(function(res,rej){var q=d.transaction('arq').objectStore('arq').get('sc');q.onsuccess=function(){res(q.result||null);};q.onerror=function(){rej(q.error);};});});}
 function scPut(rec){return scDB().then(function(d){return new Promise(function(res,rej){var t=d.transaction('arq','readwrite');t.objectStore('arq').put(rec,'sc');t.oncomplete=function(){res();};t.onerror=function(){rej(t.error);};t.onabort=function(){rej(t.error);};});});}
@@ -1634,7 +1643,7 @@ function scLerCabecalho(file){
 function scTamanhoTxt(b){return b>=1073741824?(b/1073741824).toFixed(2)+' GB':Math.round(b/1048576)+' MB';}
 function renderScStatus(){
   var el=document.getElementById('scStatus'),bt=document.getElementById('scRemoverBtn'),ch=document.getElementById('tc-sc');
-  if(ch)ch.style.display=scAtual?'':'none';
+  if(ch){ch.style.display='';ch.classList.toggle('on',tileAtual==='sc'&&!!scAtual);ch.textContent=scAtual?'📦 Mapa SC offline':'📦 Mapa SC (baixar)';}
   if(!el)return;
   if(!scAtual){
     el.innerHTML='Nenhum mapa de SC neste aparelho. Importe o arquivo <b>sc.pmtiles</b> (o mesmo usado no Vistoria). Depois de importado, funciona sem internet, em qualquer zoom e em qualquer lugar do estado.';
@@ -1695,7 +1704,18 @@ function scCamadaVetorial(){
     attribution:'© OpenStreetMap (mapa de SC offline)'});
 }
 // ao abrir o app: se o mapa de SC está no aparelho, ele vira o mapa padrão
-try{scGet().then(function(rec){if(rec){scAtual=rec;renderScStatus();if(_map)setTile('sc');else tileAtual='sc';}else renderScStatus();}).catch(function(){});}catch(_){}
+try{scGet().then(function(rec){_scCarregado=true;
+  if(rec){scAtual=rec;if(prefSc()){tileAtual='sc';if(_map)setTile('sc');}}
+  else if(tileAtual==='sc'){tileAtual='rua';if(_map)setTile('rua');}
+  renderScStatus();}).catch(function(){_scCarregado=true;if(tileAtual==='sc'){tileAtual='rua';if(_map)setTile('rua');}});}catch(_){_scCarregado=true;}
+// botão do mapa: liga/desliga o uso do mapa de SC guardado no aparelho (offline)
+function scChipToggle(){
+  if(!scAtual){toast('Mapa de SC ainda não instalado. Baixe na aba Downloads.');irTela('downloads',document.querySelector('.nav-btn[data-s="downloads"]'));return;}
+  var ligar=tileAtual!=='sc';
+  try{localStorage.setItem('rastro_mapa_sc',ligar?'1':'0');}catch(e){}
+  setTile(ligar?'sc':'rua');
+  toast(ligar?'Mapa de SC offline ligado (sem internet)':'Mapa da internet ligado (gasta dados)');
+}
 
 
 // ══ RELEVO DE SANTA CATARINA OFFLINE (opcional) ══════════════════════════════
@@ -1907,10 +1927,12 @@ function initMapa(){
   var el=document.getElementById('mapaLeaflet');if(!el)return;
   if(typeof L==='undefined'){el.innerHTML='<div style="padding:20px;text-align:center;color:var(--t3);">Mapa requer internet na primeira vez (pra carregar a biblioteca do mapa).</div>';return;}
   _map=L.map(el,{zoomControl:true}).setView([-27.5,-50.0],8);
-  var _scL=(tileAtual==='sc')?scCamadaVetorial():null;
+  var _scL=(tileAtual==='sc'&&scAtual)?scCamadaVetorial():null;
   if(_scL){_tileL=_scL.addTo(_map);marcarChipTile('sc');}
+  else if(tileAtual==='sc'&&!_scCarregado){_tileL=null;/* o banco ainda não respondeu: o mapa de SC entra assim que ele responder, sem tocar na internet */}
+  else if(tileAtual==='sc'){_tileL=null;toast('Faltou carregar a biblioteca do mapa offline. Abra o app uma vez com internet.');}
   else{tileAtual='rua';_tileL=OfflineTileLayer?new OfflineTileLayer(TILES.rua.u,{attribution:TILES.rua.a,maxZoom:19}).addTo(_map):L.tileLayer(TILES.rua.u,{attribution:TILES.rua.a,maxZoom:19}).addTo(_map);}
-  relAplicar();
+  relAplicar();renderScStatus();
   CIDADES.forEach(function(c){
     L.circleMarker([c.lat,c.lng],{radius:4,fillColor:'#1C1B19',color:'#fff',weight:1.5,fillOpacity:.9}).addTo(_map)
       .bindTooltip(c.n,{permanent:true,direction:'right',offset:[6,0],className:'lbl-city'});
@@ -1922,12 +1944,12 @@ function marcarChipTile(tipo){
   });
 }
 function setTile(tipo){
-  if(tipo==='sc'&&!scAtual){toast('Importe o mapa de SC em 📥 Offline');return;}
+  if(tipo==='sc'&&!scAtual){toast('Baixe o mapa de SC na aba Downloads');return;}
   tileAtual=tipo;
   marcarChipTile(tipo);
-  if(!_map||!_tileL)return;
-  _map.removeLayer(_tileL);
-  if(tipo==='sc'){var l=scCamadaVetorial();if(l){_tileL=l.addTo(_map);relAplicar();return;}tipo='rua';tileAtual='rua';marcarChipTile('rua');}
+  if(!_map)return;
+  if(_tileL){_map.removeLayer(_tileL);_tileL=null;}
+  if(tipo==='sc'){var l=scCamadaVetorial();if(l){_tileL=l.addTo(_map);relAplicar();renderScStatus();return;}toast('Faltou carregar a biblioteca do mapa offline. Abra o app uma vez com internet.');renderScStatus();return;}
   var t=TILES[tipo];
   _tileL=(tipo==='rua'&&OfflineTileLayer)
     ?new OfflineTileLayer(t.u,{attribution:t.a,maxZoom:19})
