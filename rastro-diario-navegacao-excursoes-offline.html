@@ -748,7 +748,7 @@ function salvarViagemAtiva(){
   if(!viagemAtiva) return;
   try{
     var dados={id:viagemAtiva.id,nome:viagemAtiva.nome,obs:viagemAtiva.obs,excursaoId:viagemAtiva.excursaoId||null,
-      diaId:viagemAtiva.diaId||null,inicio:viagemAtiva.inicio,buffer:viagemAtiva.buffer||[]};
+      diaId:viagemAtiva.diaId||null,inicio:viagemAtiva.inicio,buffer:viagemAtiva.buffer||[],modo:viagemAtiva.modo||'carro'};
     localStorage.setItem(VIAGEM_KEY,JSON.stringify(dados));
   }catch(e){}
 }
@@ -763,7 +763,7 @@ function restaurarViagemAtiva(){
     if(!dados||!dados.id)return;
     // Restaurar viagem ativa — reconectar GPS e timer
     viagemAtiva={id:dados.id,nome:dados.nome,obs:dados.obs,excursaoId:dados.excursaoId||null,
-      diaId:dados.diaId||null,inicio:dados.inicio,watchId:null,buffer:dados.buffer||[],timerInt:null};
+      diaId:dados.diaId||null,inicio:dados.inicio,watchId:null,buffer:dados.buffer||[],timerInt:null,modo:dados.modo||'carro'};
     // Reconectar GPS
     manterTelaAcesa();
     if(navigator.geolocation){
@@ -1075,6 +1075,8 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
 #trilhaTimer2{font-size:2rem;font-weight:900;letter-spacing:2px;margin:10px 0;}
 #btnMarcarPonto{background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.4);color:#fff;border-radius:12px;padding:14px;font-size:1rem;font-weight:900;cursor:pointer;width:100%;margin-bottom:8px;transition:.15s;}
 #btnMarcarPonto:active{background:rgba(255,255,255,.35);}
+#trilhaAtiva .modo-bt{flex:1;border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.2);color:#fff;border-radius:10px;padding:10px 4px;font-size:.82rem;font-weight:800;cursor:pointer;}
+#trilhaAtiva .modo-bt.on{background:#fff;color:#1B4332;border-color:#fff;}
 #btnEncerrar{background:#E76F51;border:none;color:#fff;border-radius:12px;padding:13px;font-size:.95rem;font-weight:800;cursor:pointer;width:100%;position:sticky;top:6px;z-index:5;margin-bottom:12px;box-shadow:0 3px 10px rgba(0,0,0,.35);}
 .ponto-row{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--bdr);}
 .ponto-row:last-child{border-bottom:none;}
@@ -1114,7 +1116,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
     <div class="logo">🧭 RASTRO</div>
     <div class="sub">Seu diário de viagens</div>
   </div>
-  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:auto;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v20</div>
+  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:auto;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v21</div>
 </div>
 <div id="tripBanner" onclick="abrirViagemAtiva()">
   🟢 <span id="tripBannerNome">Trecho em andamento</span> — toque para continuar
@@ -1151,6 +1153,14 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
     <!-- VIAGEM ATIVA (trecho) -->
     <div id="trilhaAtiva">
       <button id="btnEncerrar" onclick="encerrarViagem()">⏹ Encerrar trecho</button>
+      <div id="modoBox" style="background:rgba(255,255,255,.12);border-radius:12px;padding:8px;margin-bottom:12px;">
+        <div id="modoLabel" style="font-size:.78rem;font-weight:800;margin-bottom:6px;">🚗 Você está de carro</div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="btModoCarro" class="modo-bt on" onclick="if(viagemAtiva&&viagemAtiva.modo==='trilha')marcarPontoCat('fimtrilha')">🚗 Carro</button>
+          <button type="button" id="btModoTrilha" class="modo-bt" onclick="if(viagemAtiva&&viagemAtiva.modo!=='trilha')marcarPontoCat('trilha')">🥾 Iniciar trilha</button>
+        </div>
+        <div style="font-size:.64rem;opacity:.8;margin-top:6px;">Ao iniciar a trilha marco o ponto de início e o trajeto a pé fica em outra cor. Ao voltar ao carro marco o fim.</div>
+      </div>
       <div style="display:flex;align-items:center;justify-content:space-between;">
         <div>
           <div class="tit" id="trilhaNomeAtivo">Viagem</div>
@@ -1215,6 +1225,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
     <div style="padding:10px 14px 0;display:flex;gap:6px;flex-wrap:wrap;">
       <div class="tile-chip" id="mc-tela" onclick="telaChipToggle()" title="Manter a tela acesa">🔆 Tela acesa</div>
       <div class="tile-chip" id="mc-guia" onclick="guiaToggle()" title="Ir até um ou mais pontos usando as trilhas gravadas">🧭 Ir para</div>
+      <div class="tile-chip" id="mc-modo" onclick="alternarModo()" title="Trocar entre carro e trilha a pé" style="display:none;">🚗 Carro</div>
       <div class="tile-chip" id="mc-grav" onclick="mapaGravarToggle()" title="Gravar um percurso avulso sem sair do mapa">⏺️ Gravar percurso</div>
     </div>
     <div style="padding:8px 14px 6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -1598,6 +1609,8 @@ function atualizarChipsMapa(){
   var a=document.getElementById('mc-tela'),g=document.getElementById('mc-grav');
   if(a)a.classList.toggle('on',!!_telaLock);
   var gu=document.getElementById('mc-guia');if(gu)gu.classList.toggle('on',!!(_guia.aberto||_guia.ativo));
+  var mo=document.getElementById('mc-modo');
+  if(mo){mo.style.display=viagemAtiva?'':'none';var tr=viagemAtiva&&viagemAtiva.modo==='trilha';mo.classList.toggle('on',!!tr);mo.textContent=tr?'🥾 A pé · voltar ao carro':'🚗 Carro · iniciar trilha';}
   if(g){g.classList.toggle('on',!!viagemAtiva);
     g.textContent=viagemAtiva?('⏹️ Encerrar · '+(typeof fmtKm==='function'&&viagemAtiva.buffer?fmtKm(kmDaTrilha(viagemAtiva.buffer)):'')):'⏺️ Gravar percurso';}
 }
@@ -1622,6 +1635,8 @@ var CATS=[
   {id:'saude',ic:'🏥',nome:'Saúde'},
   {id:'foto',ic:'📷',nome:'Fotografia'},
   {id:'cachoeira',ic:'💦',nome:'Cachoeira'},
+  {id:'trilha',ic:'🥾',nome:'Início da trilha'},
+  {id:'fimtrilha',ic:'🚩',nome:'Fim da trilha'},
   {id:'bifurcacao',ic:'🔀',nome:'Bifurcação'},
   {id:'outro',ic:'🗺️',nome:'Outro'},
 ];
@@ -1666,6 +1681,7 @@ function registrarPontoGps(pos){
     alt:(pos.coords.altitude!=null?pos.coords.altitude:null),
     vel:(pos.coords.speed!=null?pos.coords.speed:null),
     acc:(pos.coords.accuracy!=null?pos.coords.accuracy:null)};
+  if(viagemAtiva.modo==='trilha')novo.a=1;
   var buf=viagemAtiva.buffer;
   var ultimo=buf.length?buf[buf.length-1]:null;
   if(ultimo){
@@ -1724,11 +1740,29 @@ function trilhaSegmentos(trilha){
     if(i>0){
       var a=trilha[i-1],dt=(p.ts-a.ts)/1000;
       if(p.q||(dt>TRILHA_GAP_S&&haversineM(a.lat,a.lng,p.lat,p.lng)>TRILHA_GAP_M)){if(cur.length)segs.push(cur);cur=[];}
+      else if((p.a?1:0)!==(a.a?1:0)){cur.push(p);segs.push(cur);cur=[];}
     }
     cur.push(p);
   });
   if(cur.length)segs.push(cur);
+  segs.forEach(function(sg){sg.a=sg[0]&&sg[0].a?1:0;});
   return segs.filter(function(sg){return sg.length>=2;});
+}
+function segLL(sg){var l=sg.map(function(p){return[p.lat,p.lng];});l.a=sg.a;return l;}
+function estiloSeg(a,op){return a?{color:'#E4572E',weight:5,opacity:op||.95}:{color:'#2D6A4F',weight:4,opacity:op||.85};}
+function kmPorModo(trilha){
+  var r={carro:0,trilha:0};
+  trilhaSegmentos(trilha).forEach(function(sg){
+    var t=0;for(var i=1;i<sg.length;i++){t+=haversineM(sg[i-1].lat,sg[i-1].lng,sg[i].lat,sg[i].lng);}
+    if(sg.a)r.trilha+=t/1000;else r.carro+=t/1000;
+  });
+  return r;
+}
+function kmModoTxt(trilha){
+  var k=kmPorModo(trilha),o=[];
+  if(k.trilha>0)o.push('🥾 '+fmtKm(k.trilha)+' a pé');
+  if(k.carro>0&&k.trilha>0)o.push('🚗 '+fmtKm(k.carro));
+  return o.join(' · ');
 }
 function kmDaTrilha(trilha){
   if(!trilha||trilha.length<2)return 0;
@@ -1906,6 +1940,7 @@ function renderTrilha(){
     document.getElementById('trilhaNomeAtivo').textContent=viagemAtiva.nome;
     renderPontosAtivos();
     renderGradeCatsTrilha();
+    atualizarModoUI();
   }
 }
 function dataChave(ts){var d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -2005,7 +2040,7 @@ function iniciarViagem(ficarNoMapa){
   }
   var obs='';
   if(excursaoAtiva)sincronizarDia();
-  viagemAtiva={id:uid(),nome:nome,obs:obs,excursaoId:excursaoAtiva?excursaoAtiva.id:null,diaId:excursaoAtiva?excursaoAtiva.diaAtivoId:null,inicio:Date.now(),watchId:null,buffer:[],timerInt:null};
+  viagemAtiva={id:uid(),nome:nome,obs:obs,excursaoId:excursaoAtiva?excursaoAtiva.id:null,diaId:excursaoAtiva?excursaoAtiva.diaAtivoId:null,inicio:Date.now(),watchId:null,buffer:[],timerInt:null,modo:'carro'};
   // Persistir no localStorage para sobreviver saída do app (câmera, etc.)
   salvarViagemAtiva();
   // GPS watch
@@ -2036,8 +2071,25 @@ function iniciarViagem(ficarNoMapa){
 }
 function abrirViagemAtiva(){irTela('trilha',document.querySelector('.nav-btn[data-s="trilha"]'));}
 
+function setModoTrecho(m){
+  if(!viagemAtiva)return;
+  viagemAtiva.modo=m;salvarViagemAtiva();atualizarModoUI();atualizarChipsMapa();
+}
+function atualizarModoUI(){
+  var t=viagemAtiva&&viagemAtiva.modo==='trilha';
+  var a=document.getElementById('btModoCarro'),b=document.getElementById('btModoTrilha'),l=document.getElementById('modoLabel');
+  if(a)a.classList.toggle('on',!t);if(b)b.classList.toggle('on',!!t);
+  if(b)b.textContent=t?'🥾 Em trilha':'🥾 Iniciar trilha';
+  if(l)l.textContent=t?'🥾 Você está a pé, em trilha':'🚗 Você está de carro';
+}
+function alternarModo(){
+  if(!viagemAtiva)return;
+  marcarPontoCat(viagemAtiva.modo==='trilha'?'fimtrilha':'trilha');
+}
 function marcarPontoCat(catId){
   if(!viagemAtiva){toast('Nenhum trecho ativo');return;}
+  if(catId==='trilha')setModoTrecho('trilha');
+  else if(catId==='fimtrilha')setModoTrecho('carro');
   var c=catById(catId);
   var num=db.pontos.filter(function(p){return p.viagemId===viagemAtiva.id;}).length+1;
   var grade=document.getElementById('gradeCatsTrilha');
@@ -2096,7 +2148,7 @@ function encerrarViagem(){
   var dur=Date.now()-viagemAtiva.inicio;
   document.getElementById('encNome').value=viagemAtiva.nome;
   document.getElementById('encObs').value=viagemAtiva.obs||'';
-  document.getElementById('encResumo').innerHTML='⏱ '+fmtDur(dur)+' &nbsp;·&nbsp; 📍 '+pts.length+' ponto'+(pts.length!==1?'s':'')+' &nbsp;·&nbsp; 🐾 '+fmtKm(kmDaTrilha(viagemAtiva.buffer));
+  document.getElementById('encResumo').innerHTML='⏱ '+fmtDur(dur)+' &nbsp;·&nbsp; 📍 '+pts.length+' ponto'+(pts.length!==1?'s':'')+' &nbsp;·&nbsp; 🐾 '+fmtKm(kmDaTrilha(viagemAtiva.buffer))+(kmPorModo(viagemAtiva.buffer).trilha>0?' &nbsp;·&nbsp; '+kmModoTxt(viagemAtiva.buffer):'');
   abrirModal('ovEncerrar');
 }
 function salvarViagem(){
@@ -2802,11 +2854,11 @@ function trilhasNoEscopo(){
   var linhas=[];
   db.viagens.forEach(function(v){
     if(v.trilha&&v.trilha.length>=2&&(ids===null||ids.indexOf(v.id)>-1)){
-      trilhaSegmentos(v.trilha).forEach(function(sg){linhas.push(sg.map(function(p){return[p.lat,p.lng];}));});
+      trilhaSegmentos(v.trilha).forEach(function(sg){linhas.push(segLL(sg));});
     }
   });
   if(viagemAtiva&&viagemAtiva.buffer.length>=2&&(ids===null||ids.indexOf(viagemAtiva.id)>-1)){
-    trilhaSegmentos(viagemAtiva.buffer).forEach(function(sg){linhas.push(sg.map(function(p){return[p.lat,p.lng];}));});
+    trilhaSegmentos(viagemAtiva.buffer).forEach(function(sg){linhas.push(segLL(sg));});
   }
   return linhas;
 }
@@ -2864,7 +2916,7 @@ function renderMapaTrilha(){
   var linhas=trilhasNoEscopo();
   if(!linhas.length)return;
   var group=L.featureGroup();
-  linhas.forEach(function(ll){L.polyline(ll,{color:'#2D6A4F',weight:4,opacity:.8}).addTo(group);});
+  linhas.forEach(function(ll){L.polyline(ll,estiloSeg(ll.a,.9)).addTo(group);});
   group.addTo(_map);_trilhaL=group;
 }
 function mapaFitAll(){
@@ -3420,7 +3472,7 @@ function criarCardTrecho(v){
   var head=document.createElement('div');head.className='vc-head';
   head.innerHTML='<div style="font-size:1.3rem;">🐾</div><div><div class="vc-nome">'+escH(v.nome)+'</div><div class="vc-meta">'+fmtData(v.inicio)+(dur?' · ⏱ '+dur:'')+'</div>'+(v.obs?'<div style="font-size:.78rem;color:var(--t2);margin-top:3px;">'+escH(v.obs.slice(0,60))+'</div>':'')+'</div>';
   var foot=document.createElement('div');foot.className='vc-foot';
-  foot.innerHTML='<span class="bdg bdg-g">📍 '+pts.length+' ponto'+(pts.length!==1?'s':'')+'</span>'+(v.trilha&&v.trilha.length?'<span class="bdg bdg-b">🐾 '+fmtKm(kmDaTrilha(v.trilha))+'</span>':'')+(v.vinculadaId?'<span class="bdg bdg-g">🔗 vinculada</span>':'');
+  foot.innerHTML='<span class="bdg bdg-g">📍 '+pts.length+' ponto'+(pts.length!==1?'s':'')+'</span>'+(v.trilha&&v.trilha.length?'<span class="bdg bdg-b">🐾 '+fmtKm(kmDaTrilha(v.trilha))+'</span>'+(kmPorModo(v.trilha).trilha>0?'<span class="bdg bdg-g">'+kmModoTxt(v.trilha)+'</span>':''):'')+(v.vinculadaId?'<span class="bdg bdg-g">🔗 vinculada</span>':'');
   card.appendChild(head);card.appendChild(foot);
   var acRow=document.createElement('div');
   acRow.style.cssText='display:flex;gap:8px;margin:0 14px 10px;';
@@ -3528,7 +3580,7 @@ function abrirDetViagem(id){
   });
   var pts=db.pontos.filter(function(p){return p.viagemId===id;});
   var dur=v.fim?fmtDur(v.fim-v.inicio):'';
-  document.getElementById('vResumo').innerHTML='📅 '+fmtData(v.inicio)+(dur?' &nbsp;·&nbsp; ⏱ '+dur:'')+'<br>📍 '+pts.length+' pontos &nbsp;·&nbsp; 🐾 '+fmtKm(kmDaTrilha(v.trilha))+(v.vinculadaId?('<br>🔗 Parte de: '+escH(nomeViagem(v.vinculadaId))):'');
+  document.getElementById('vResumo').innerHTML='📅 '+fmtData(v.inicio)+(dur?' &nbsp;·&nbsp; ⏱ '+dur:'')+'<br>📍 '+pts.length+' pontos &nbsp;·&nbsp; 🐾 '+fmtKm(kmDaTrilha(v.trilha))+(kmPorModo(v.trilha).trilha>0?' &nbsp;·&nbsp; '+kmModoTxt(v.trilha):'')+(v.vinculadaId?('<br>🔗 Parte de: '+escH(nomeViagem(v.vinculadaId))):'');
   document.getElementById('vPontosTit').textContent='Pontos desta viagem ('+pts.length+')';
   var el=document.getElementById('vPontosList');el.innerHTML='';
   if(!pts.length){el.innerHTML='<div style="padding:12px;font-size:.82rem;color:var(--t3);">Nenhum ponto marcado.</div>';}
@@ -3563,7 +3615,7 @@ function verViagemMapa(){
     var pts=db.pontos.filter(function(p){return p.viagemId===v.id&&p.lat&&p.lng;});
     var group=L.featureGroup();
     if(v.trilha&&v.trilha.length>=2){
-      trilhaSegmentos(v.trilha).forEach(function(sg){L.polyline(sg.map(function(p){return[p.lat,p.lng];}),{color:'#2D6A4F',weight:4,opacity:.85}).addTo(group);});
+      trilhaSegmentos(v.trilha).forEach(function(sg){L.polyline(segLL(sg),estiloSeg(sg.a)).addTo(group);});
     }
     pts.forEach(function(p){
       var c=catById(p.cat);
