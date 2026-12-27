@@ -1077,6 +1077,13 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
 #btnMarcarPonto:active{background:rgba(255,255,255,.35);}
 #trilhaAtiva .modo-bt{flex:1;border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.2);color:#fff;border-radius:10px;padding:10px 4px;font-size:.82rem;font-weight:800;cursor:pointer;}
 #trilhaAtiva .modo-bt.on{background:#fff;color:#1B4332;border-color:#fff;}
+#bloqueio{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.88);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;touch-action:none;user-select:none;-webkit-user-select:none;padding:24px;text-align:center;}
+#bloqueio.on{display:flex;}
+#bloqueio .bq-info{font-size:2rem;font-weight:900;letter-spacing:1px;}
+#bloqueio .bq-sub{font-size:.8rem;opacity:.75;}
+#bloqueio .bq-btn{position:relative;overflow:hidden;width:min(280px,80vw);padding:16px;border-radius:14px;border:2px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);font-size:1rem;font-weight:800;color:#fff;touch-action:none;}
+#bloqueio .bq-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(82,183,136,.65);}
+#bloqueio .bq-txt{position:relative;}
 #btnEncerrar{background:#E76F51;border:none;color:#fff;border-radius:12px;padding:13px;font-size:.95rem;font-weight:800;cursor:pointer;width:100%;position:sticky;top:6px;z-index:5;margin-bottom:12px;box-shadow:0 3px 10px rgba(0,0,0,.35);}
 .ponto-row{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--bdr);}
 .ponto-row:last-child{border-bottom:none;}
@@ -1116,7 +1123,8 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
     <div class="logo">🧭 RASTRO</div>
     <div class="sub">Seu diário de viagens</div>
   </div>
-  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:auto;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v21</div>
+  <div id="appBloq" onclick="bloquearTela()" title="Bloquear a tela para não tocar sem querer" style="cursor:pointer;margin-left:auto;align-self:center;font-size:.8rem;font-weight:800;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">🔒</div>
+  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:8px;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v22</div>
 </div>
 <div id="tripBanner" onclick="abrirViagemAtiva()">
   🟢 <span id="tripBannerNome">Trecho em andamento</span> — toque para continuar
@@ -1223,6 +1231,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
   <!-- ══ MAPA ══ -->
   <div class="scr" id="scr-mapa">
     <div style="padding:10px 14px 0;display:flex;gap:6px;flex-wrap:wrap;">
+      <div class="tile-chip" id="mc-bloq" onclick="bloquearTela()" title="Bloquear a tela">🔒 Bloquear</div>
       <div class="tile-chip" id="mc-tela" onclick="telaChipToggle()" title="Manter a tela acesa">🔆 Tela acesa</div>
       <div class="tile-chip" id="mc-guia" onclick="guiaToggle()" title="Ir até um ou mais pontos usando as trilhas gravadas">🧭 Ir para</div>
       <div class="tile-chip" id="mc-modo" onclick="alternarModo()" title="Trocar entre carro e trilha a pé" style="display:none;">🚗 Carro</div>
@@ -1599,6 +1608,51 @@ function telaPrecisa(){return !!(viagemAtiva||_telaManual||(typeof _navSeguindo!
 function setTelaAcesa(v){try{localStorage.setItem(TELA_KEY,v?'1':'0');}catch(e){}if(v&&telaPrecisa())manterTelaAcesa();else soltarTela();var c=document.getElementById('chkTelaAcesa');if(c)c.checked=!!v;}
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&telaPrecisa())manterTelaAcesa();});
 // botão do mapa: liga/desliga a tela acesa na hora (vale também para navegar sem viagem gravando)
+
+// ══ BLOQUEIO DE TELA (evita toque sem querer) ══
+var _bq={on:false,t:null,ini:0,raf:0,iv:null};
+function bloquearTela(){
+  var o=document.getElementById('bloqueio');if(!o)return;
+  bqLigar();
+  _bq.on=true;o.classList.add('on');
+  try{if(typeof manterTelaAcesa==='function'&&!_telaLock)manterTelaAcesa();}catch(e){}
+  bqAtualizar();clearInterval(_bq.iv);_bq.iv=setInterval(bqAtualizar,1000);
+}
+function liberarTela(){
+  var o=document.getElementById('bloqueio');if(!o)return;
+  _bq.on=false;o.classList.remove('on');clearInterval(_bq.iv);bqSoltar();
+  toast('🔓 Tela liberada');
+}
+function bqAtualizar(){
+  var i=document.getElementById('bqInfo'),sb=document.getElementById('bqSub');if(!i)return;
+  if(viagemAtiva){
+    var ms=Date.now()-viagemAtiva.inicio,sec=Math.floor(ms/1000),m=Math.floor(sec/60),h=Math.floor(m/60);
+    var t=(h?String(h).padStart(2,'0')+':':'')+String(m%60).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
+    i.textContent=t+' · '+fmtKm(kmDaTrilha(viagemAtiva.buffer));
+    sb.textContent=(viagemAtiva.modo==='trilha'?'🥾 em trilha · ':'🚗 ')+'gravando. Toques acidentais são ignorados.';
+  }else{i.textContent='Tela bloqueada';sb.textContent='Toques acidentais são ignorados.';}
+}
+function bqSoltar(){
+  if(_bq.t){clearTimeout(_bq.t);_bq.t=null;}
+  cancelAnimationFrame(_bq.raf);
+  var f=document.getElementById('bqFill');if(f)f.style.width='0';
+}
+var _bqLigado=false;
+function bqLigar(){
+  if(_bqLigado)return;
+  var o=document.getElementById('bloqueio'),b=document.getElementById('bqBtn');if(!o||!b)return;_bqLigado=true;
+  ['touchstart','touchmove','touchend','click','mousedown','wheel','contextmenu'].forEach(function(ev){
+    o.addEventListener(ev,function(e){if(e.cancelable)e.preventDefault();e.stopPropagation();},{passive:false});
+  });
+  function ini(e){
+    if(e&&e.cancelable)e.preventDefault();
+    bqSoltar();_bq.ini=Date.now();
+    _bq.t=setTimeout(function(){liberarTela();},2000);
+    (function anim(){var p=Math.min(1,(Date.now()-_bq.ini)/2000);var f=document.getElementById('bqFill');if(f)f.style.width=(p*100)+'%';if(p<1&&_bq.t)_bq.raf=requestAnimationFrame(anim);})();
+  }
+  b.addEventListener('pointerdown',ini);
+  ['pointerup','pointercancel','pointerleave'].forEach(function(ev){b.addEventListener(ev,bqSoltar);});
+}
 function telaChipToggle(){
   if(_telaLock){_telaManual=false;setTelaAcesa(false);toast('Tela volta a apagar normalmente');return;}
   _telaManual=true;setTelaAcesa(true);manterTelaAcesa();toast('Tela acesa enquanto o app estiver aberto');
@@ -3990,5 +4044,11 @@ document.getElementById('tripBanner').style.display='none';
 
 // Fix renderMapaTrilha polyline color
 </script>
+<div id="bloqueio">
+  <div style="font-size:2.4rem;">🔒</div>
+  <div class="bq-info" id="bqInfo">Tela bloqueada</div>
+  <div class="bq-sub" id="bqSub">Toques acidentais são ignorados. A gravação continua.</div>
+  <div class="bq-btn" id="bqBtn"><div class="bq-fill" id="bqFill"></div><div class="bq-txt">🔓 Segure 2 s para liberar</div></div>
+</div>
 </body>
 </html>
