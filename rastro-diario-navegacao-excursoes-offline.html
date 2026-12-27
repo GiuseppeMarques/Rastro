@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Rastro — Diário e Navegação de Excursões Offline</title>
+<title>Rastro — Diário e Navegação de Viagens Offline</title>
 <!-- Leaflet, leitor de PMTiles e mapa vetorial embutidos: o mapa funciona sem depender de internet nem de CDN -->
 <style>/* required styles */
 
@@ -714,7 +714,7 @@ function atualizarApp(silencioso){
   fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
     var m=t.match(/id="appVersao"[^>]*>(v[0-9]+)</),nova=m?m[1]:null,atual=el.textContent.trim();
     if(!nova||nova===atual){if(!silencioso)toast('Já está na versão mais recente ('+atual+')');return;}
-    if(typeof viagemAtiva!=='undefined'&&viagemAtiva){toast('Há versão nova ('+nova+'). Encerre a viagem e toque no número da versão.');return;}
+    if(typeof viagemAtiva!=='undefined'&&viagemAtiva){toast('Há versão nova ('+nova+'). Encerre o trecho e toque no número da versão.');return;}
     var rs=navigator.serviceWorker&&navigator.serviceWorker.getRegistrations?navigator.serviceWorker.getRegistrations():Promise.resolve([]);
     rs.then(function(l){return Promise.all(l.map(function(r){return r.unregister();}));})
       .then(function(){return window.caches?caches.keys():[];})
@@ -786,9 +786,9 @@ function restaurarViagemAtiva(){
     if(banner){banner.style.display='block';
       var span=document.getElementById('tripBannerNome');
       if(span)span.textContent=viagemAtiva.nome;}
-    console.log('Viagem restaurada:',viagemAtiva.nome);
+    console.log('Trecho restaurado:',viagemAtiva.nome);
     toast('🐾 Viagem "'+viagemAtiva.nome+'" retomada!');
-  }catch(e){console.log('Erro ao restaurar viagem:',e);}
+  }catch(e){console.log('Erro ao restaurar trecho:',e);}
 }
 
 // ── COMPARTILHAR VIAGEM ──────────────────────────────────────
@@ -1114,10 +1114,10 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
     <div class="logo">🧭 RASTRO</div>
     <div class="sub">Seu diário de viagens</div>
   </div>
-  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:auto;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v19</div>
+  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:auto;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v20</div>
 </div>
 <div id="tripBanner" onclick="abrirViagemAtiva()">
-  🟢 <span id="tripBannerNome">Viagem em andamento</span> — toque para continuar
+  🟢 <span id="tripBannerNome">Trecho em andamento</span> — toque para continuar
 </div>
 
 <!-- SCREENS -->
@@ -1140,7 +1140,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
       <div class="empty" id="pontosEmpty">
         <div class="ic">📍</div>
         <h3>Nenhum ponto ainda</h3>
-        <p>Inicie uma viagem na aba Trilha e marque pontos durante o percurso.</p>
+        <p>Inicie um trecho na aba Trilha e marque pontos durante o percurso.</p>
       </div>
       <div id="pontosList"></div>
     </div>
@@ -1171,8 +1171,8 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
     <div id="excursaoAtivaCard" style="display:none;background:linear-gradient(135deg,#E76F51,#C1502F);border-radius:14px;margin:12px 14px;padding:14px 16px;color:#fff;">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
         <div>
-          <div style="font-size:.7rem;opacity:.85;font-weight:700;text-transform:uppercase;letter-spacing:.5px;">Excursão ativa</div>
-          <div style="font-size:.95rem;font-weight:800;" id="excursaoNomeAtivo">Excursão</div>
+          <div style="font-size:.7rem;opacity:.85;font-weight:700;text-transform:uppercase;letter-spacing:.5px;">Viagem ativa</div>
+          <div style="font-size:.95rem;font-weight:800;" id="excursaoNomeAtivo">Viagem</div>
         </div>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding:8px 10px;background:rgba(255,255,255,.15);border-radius:10px;">
@@ -1183,7 +1183,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
         <button type="button" style="flex:1 1 40%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.4);color:#fff;border-radius:12px;padding:10px 4px;font-size:.8rem;font-weight:700;" onclick="abrirCustos(excursaoAtiva&&excursaoAtiva.id)">💰 Custos</button>
         <button type="button" style="flex:1 1 40%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.4);color:#fff;border-radius:12px;padding:10px 4px;font-size:.8rem;font-weight:700;" onclick="abrirMochila(excursaoAtiva&&excursaoAtiva.id)">🎒 Mochila</button>
         <button type="button" style="flex:1 1 40%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.4);color:#fff;border-radius:12px;padding:10px 4px;font-size:.8rem;font-weight:700;" onclick="abrirAbastecimento(excursaoAtiva&&excursaoAtiva.id)">⛽ Abastecer</button>
-        <button type="button" style="flex:1 1 40%;background:rgba(0,0,0,.2);border:2px solid rgba(255,255,255,.3);color:#fff;border-radius:12px;padding:10px 4px;font-size:.8rem;font-weight:700;" onclick="encerrarExcursao()">🏁 Encerrar</button>
+        <button type="button" style="flex:1 1 40%;background:rgba(0,0,0,.2);border:2px solid rgba(255,255,255,.3);color:#fff;border-radius:12px;padding:10px 4px;font-size:.8rem;font-weight:700;" onclick="encerrarExcursao()">🏁 Encerrar viagem</button>
       </div>
     </div>
     <!-- SEM VIAGEM ATIVA -->
@@ -1194,17 +1194,17 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
         <p>Comece montando a mochila (ou pule, se for bate e volta) e depois inicie o trecho para gravar o percurso.</p>
       </div>
       <div id="botaoNovaExcursaoWrap" style="padding:0 14px 8px;">
-        <button class="btn btn-pri" onclick="iniciarNovaExcursao()">🎒 Nova excursão (mochila + custos)</button>
+        <button class="btn btn-pri" onclick="iniciarNovaExcursao()">🎒 Nova viagem (sem data para terminar)</button>
       </div>
       <div style="padding:0 14px 14px;">
-        <button class="btn btn-ghost" id="btnIniciarTrecho" onclick="iniciarViagem()">▶️ Iniciar trecho sem excursão</button>
+        <button class="btn btn-ghost" id="btnIniciarTrecho" onclick="iniciarViagem()">▶️ Iniciar trecho sem viagem</button>
       </div>
     </div>
     <div id="planosCard" style="padding:6px 14px 4px;display:none;"></div>
     <!-- PONTOS DA VIAGEM ATIVA -->
     <div id="pontosAtivoCard" class="card" style="display:none;">
       <div class="card-pad" style="padding-bottom:0;">
-        <div style="font-size:.78rem;font-weight:800;color:var(--t2);">Pontos marcados nesta viagem</div>
+        <div style="font-size:.78rem;font-weight:800;color:var(--t2);">Pontos marcados neste trecho</div>
       </div>
       <div id="pontosAtivoList"></div>
     </div>
@@ -1224,7 +1224,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
         <div style="padding:8px 0 0;display:flex;flex-direction:column;gap:6px;">
           <div style="display:flex;gap:6px;flex-wrap:wrap;" id="mapaEscopoRow">
             <div class="chip on" id="me-tudo" onclick="setMapaEscopo('tudo')">🌎 Tudo</div>
-            <div class="chip" id="me-excursao" onclick="setMapaEscopo('excursao')">🎒 Excursão</div>
+            <div class="chip" id="me-excursao" onclick="setMapaEscopo('excursao')">🎒 Viagem</div>
             <div class="chip" id="me-dia" onclick="setMapaEscopo('dia')">📅 Dia</div>
             <div class="chip" id="me-trecho" onclick="setMapaEscopo('trecho')">🐾 Trecho</div>
           </div>
@@ -1346,9 +1346,9 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
 <div class="overlay" id="ovEncerrar">
   <div class="sheet">
     <div class="sheet-handle"></div>
-    <div class="sheet-head"><h2>⏹ Encerrar Viagem</h2><button class="close-btn" onclick="fecharModal('ovEncerrar')">✕</button></div>
+    <div class="sheet-head"><h2>⏹ Encerrar trecho</h2><button class="close-btn" onclick="fecharModal('ovEncerrar')">✕</button></div>
     <div class="sheet-body">
-      <div class="fg"><label class="lbl">Nome da viagem</label><input type="text" class="inp" id="encNome" placeholder="Nome da viagem"></div>
+      <div class="fg"><label class="lbl">Nome do trecho</label><input type="text" class="inp" id="encNome" placeholder="Nome do trecho"></div>
       <div class="fg"><label class="lbl">Observações finais</label><textarea class="inp" id="encObs" placeholder="Como foi? O que descobriu?" style="min-height:100px;resize:none;"></textarea></div>
       <div id="encResumo" style="background:var(--pri-l);border-radius:10px;padding:12px;margin-bottom:14px;font-size:.82rem;color:var(--pri);font-weight:600;"></div>
       <button class="btn btn-pri" onclick="salvarViagem()">💾 Salvar no Diário</button>
@@ -1415,7 +1415,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
       <div class="fg"><label class="lbl">Nome da viagem</label><input type="text" class="inp" id="plNome" placeholder="Ex.: Serra do Rio do Rastro"></div>
       <div style="display:flex;gap:8px;">
         <div class="fg" style="flex:2;"><label class="lbl">Data</label><input type="date" class="inp" id="plData"></div>
-        <div class="fg" style="flex:1;"><label class="lbl">Dias</label><input type="number" min="1" class="inp" id="plDias" placeholder="1"></div>
+        <div class="fg" style="flex:1;"><label class="lbl">Dias (opcional)</label><input type="number" min="1" class="inp" id="plDias" placeholder="sem fim"></div>
       </div>
       <div class="fg"><label class="lbl">📍 Destinos (na ordem)</label>
         <div id="plDest"></div>
@@ -1572,7 +1572,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
 <script>
 // ══ DB ═══════════════════════════════════════════════════════
 var DB_KEY='rastro_v1';
-var SCHEMA_VERSION=2; // v1 = sem "dias"; v2 = Excursão→Dia→Trecho
+var SCHEMA_VERSION=2; // v1 = sem "dias"; v2 = Viagem→Dia→Trecho
 var db={viagens:[],pontos:[],custos:[],roupas:[],excursoes:[],historicoMochila:[],dias:[],abastecimentos:[],diario:[],mapasOffline:[],planos:[],schemaVersion:1};
 var viagemAtiva=null; // {id, nome, obs, inicio, watchId, buffer, timer}
 // Mantém a tela acesa durante a gravação (com a tela apagada o GPS do navegador para e a trilha falha)
@@ -1640,7 +1640,7 @@ function criarDia(excursaoId,numero,data,titulo){
 function migrarSchema(){
   if(db.schemaVersion>=SCHEMA_VERSION)return;
   var mudou=false;
-  // Toda excursão sem nenhum dia ganha um "Dia 1" — e os trechos órfãos dela são vinculados a ele
+  // Toda viagem sem nenhum dia ganha um "Dia 1" — e os trechos órfãos dela são vinculados a ele
   db.excursoes.forEach(function(ex){
     var temDia=db.dias.some(function(d){return d.excursaoId===ex.id;});
     if(!temDia){
@@ -1901,7 +1901,7 @@ function renderTrilha(){
   }
   document.getElementById('botaoNovaExcursaoWrap').style.display=excAtiva?'none':'block';
   var btnIT=document.getElementById('btnIniciarTrecho');
-  if(btnIT)btnIT.textContent=excAtiva?'▶️ Iniciar novo trecho':'▶️ Iniciar trecho sem excursão';
+  if(btnIT)btnIT.textContent=excAtiva?'▶️ Iniciar novo trecho':'▶️ Iniciar trecho sem viagem';
   if(ativa){
     document.getElementById('trilhaNomeAtivo').textContent=viagemAtiva.nome;
     renderPontosAtivos();
@@ -1911,7 +1911,7 @@ function renderTrilha(){
 function dataChave(ts){var d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function dataBR(ts){var d=new Date(ts);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');}
 function diasEntre(a,b){var x=new Date(dataChave(a)+'T12:00:00'),y=new Date(dataChave(b)+'T12:00:00');return Math.round((y-x)/86400000);}
-// Dia da excursão definido pela data do calendário: vira sozinho à meia-noite
+// Dia da viagem definido pela data do calendário: vira sozinho à meia-noite
 function sincronizarDia(){
   if(!excursaoAtiva)return false;
   var agora=Date.now(),chave=dataChave(agora);
@@ -1954,11 +1954,10 @@ function iniciarNovoDia(){
   toast('📅 Dia '+proximoNumero+' iniciado');
 }
 function iniciarNovaExcursao(){
-  var nome=prompt('Nome da excursão (ex: "Serra Catarinense — 3 dias"):','Excursão de '+new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'short'}));
+  var nome=prompt('Nome da viagem (ex: "Serra Catarinense — 3 dias"):','Viagem de '+new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'short'}));
   if(nome===null)return; // cancelou
-  nome=nome.trim()||'Excursão de '+new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'short'});
-  var diasStr=prompt('Previsão de quantos dias de excursão? (deixe em branco se não souber)','');
-  var diasPrevistos=diasStr&&parseInt(diasStr,10)>0?parseInt(diasStr,10):null;
+  nome=nome.trim()||'Viagem de '+new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'short'});
+  var diasPrevistos=null; // sem data para terminar: só acaba quando você tocar em Encerrar
   excursaoAtiva={id:uid(),nome:nome,iniciada:Date.now(),diasPrevistos:diasPrevistos};
   db.excursoes.push({id:excursaoAtiva.id,nome:nome,iniciada:excursaoAtiva.iniciada,encerrada:null,diasPrevistos:diasPrevistos,dias:null,tipoMochila:null});
   var dia1=criarDia(excursaoAtiva.id,1,new Date().toISOString(),'Dia 1');
@@ -1974,8 +1973,8 @@ function irDeMochilaParaCustos(){
 }
 function encerrarExcursao(){
   if(!excursaoAtiva)return;
-  if(viagemAtiva){toast('Encerre o trecho em andamento antes de encerrar a excursão');return;}
-  if(!confirm('Encerrar a excursão "'+excursaoAtiva.nome+'"? Os trechos gravados continuam vinculados a ela no Diário.'))return;
+  if(viagemAtiva){toast('Encerre o trecho em andamento antes de encerrar a viagem');return;}
+  if(!confirm('Encerrar a viagem "'+excursaoAtiva.nome+'"? Os trechos gravados continuam vinculados a ela no Diário.'))return;
   var ex=db.excursoes.find(function(x){return x.id===excursaoAtiva.id;});
   if(ex){
     ex.encerrada=Date.now();
@@ -1986,7 +1985,7 @@ function encerrarExcursao(){
   limparExcursaoAtiva();
   excursaoAtiva=null;
   renderTrilha();renderDiario();
-  toast('Excursão encerrada — '+(ex?ex.dias+' dia(s) — ':'')+'trechos vinculados no Diário 🔗');
+  toast('Viagem encerrada — '+(ex?ex.dias+' dia(s) — ':'')+'trechos vinculados no Diário 🔗');
 }
 function registrarHistoricoMochila(ex){
   var itens=db.roupas.filter(function(r){return r.viagemId===ex.id && r.qtdUsada!=null;});
@@ -1998,7 +1997,7 @@ function registrarHistoricoMochila(ex){
 }
 function abrirModalNovaViagem(){iniciarViagem();}
 function iniciarViagem(ficarNoMapa){
-  var nome=(ficarNoMapa===true?'Percurso de ':'Viagem de ')+new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'short'});
+  var nome=(ficarNoMapa===true?'Percurso de ':'Trecho de ')+new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'short'});
   if(excursaoAtiva){
     var nTrechos=db.viagens.filter(function(v){return v.excursaoId===excursaoAtiva.id;}).length
       +(viagemAtiva&&viagemAtiva.excursaoId===excursaoAtiva.id?1:0);
@@ -2033,19 +2032,19 @@ function iniciarViagem(ficarNoMapa){
   // Segundo render com delay para garantir que o estado ativo aparece
   setTimeout(function(){ renderTrilha(); }, 100);
   atualizarChipsMapa();
-  toast(ficarNoMapa===true?'Percurso iniciado. Toque em Encerrar quando terminar 🐾':'Viagem iniciada! Boa jornada 🐾');
+  toast(ficarNoMapa===true?'Percurso iniciado. Toque em Encerrar quando terminar 🐾':'Trecho iniciado! Boa jornada 🐾');
 }
 function abrirViagemAtiva(){irTela('trilha',document.querySelector('.nav-btn[data-s="trilha"]'));}
 
 function marcarPontoCat(catId){
-  if(!viagemAtiva){toast('Nenhuma viagem ativa');return;}
+  if(!viagemAtiva){toast('Nenhum trecho ativo');return;}
   var c=catById(catId);
   var num=db.pontos.filter(function(p){return p.viagemId===viagemAtiva.id;}).length+1;
   var grade=document.getElementById('gradeCatsTrilha');
   if(grade) grade.querySelectorAll('button').forEach(function(b){b.disabled=true;});
   toast('⏳ Capturando GPS — '+c.ic+' '+c.nome+'…');
   function salvar(lat,lng){
-    var p={id:uid(),nome:c.nome+' '+num,cat:catId,desc:'Marcado durante a viagem — edite depois com calma',foto:null,lat:lat,lng:lng,
+    var p={id:uid(),nome:c.nome+' '+num,cat:catId,desc:'Marcado durante o trecho — edite depois com calma',foto:null,lat:lat,lng:lng,
       viagemId:viagemAtiva.id,viagemNome:viagemAtiva.nome,excursaoId:viagemAtiva.excursaoId||null,diaId:viagemAtiva.diaId||null,
       dt:new Date().toISOString()};
     db.pontos.push(p);salvarDb();
@@ -2121,14 +2120,14 @@ function salvarViagem(){
   renderTrilha();renderDiario();renderMapaTrilha();
   document.getElementById('tripBanner').style.display='none';
   if(v.excursaoId){
-    toast('Trecho salvo ✅ — Mochila/Custos seguem abertos na excursão até você encerrar');
+    toast('Trecho salvo ✅ — Mochila/Custos seguem abertos na viagem até você encerrar');
   } else {
     toast('Viagem "'+nome+'" salva no diário ✅ — toque em 🎒 Mochila no card se quiser registrar o uso');
   }
 }
 
 // ══ VIAGENS PROGRAMADAS ═════════════════════════════════════════
-// Planeja a viagem antes (data, destinos, o que levar, custo previsto) e ativa no dia: vira uma excursão
+// Planeja a viagem antes (data, destinos, o que levar, custo previsto) e ativa no dia: vira uma viagem
 // em andamento e os destinos já ficam carregados no 🧭 Ir para do mapa.
 var _plano=null,_planoPick=false,_planoPickH=null;
 function planoDataTxt(d){
@@ -2249,8 +2248,8 @@ function planoGuiar(id){
 }
 function planoAtivar(id){
   var p=(db.planos||[]).find(function(x){return x.id===id;});if(!p)return;
-  if(excursaoAtiva){alert('Já existe uma excursão em andamento ("'+excursaoAtiva.nome+'"). Encerre-a antes de ativar outra.');return;}
-  if(!confirm('Ativar "'+p.nome+'" agora? Ela vira a excursão em andamento e os destinos ficam prontos no mapa.'))return;
+  if(excursaoAtiva){alert('Já existe uma viagem em andamento ("'+excursaoAtiva.nome+'"). Encerre-a antes de ativar outra.');return;}
+  if(!confirm('Ativar "'+p.nome+'" agora? Ela vira a viagem em andamento e os destinos ficam prontos no mapa.'))return;
   var dias=parseInt(p.dias,10)>0?parseInt(p.dias,10):null;
   excursaoAtiva={id:uid(),nome:p.nome,iniciada:Date.now(),diasPrevistos:dias};
   db.excursoes.push({id:excursaoAtiva.id,nome:p.nome,iniciada:excursaoAtiva.iniciada,encerrada:null,diasPrevistos:dias,dias:null,tipoMochila:null,planoId:p.id,obs:p.obs||'',custoPrevisto:p.custo||'',checklist:p.checklist||[]});
@@ -2259,7 +2258,7 @@ function planoAtivar(id){
   salvarDb();salvarExcursaoAtiva();
   if(!_guia.ativo&&(p.destinos||[]).length){_guia.dest=p.destinos.map(function(d){return{lat:d.lat,lng:d.lng,nome:d.nome,pontoId:d.pontoId};});_guia.idx=0;}
   renderTrilha();
-  if(confirm('Excursão ativada'+((p.destinos||[]).length?' e destinos carregados no 🧭 Ir para':'')+'.\n\nIniciar a gravação do primeiro trecho agora?'))iniciarViagem();
+  if(confirm('Viagem ativada'+((p.destinos||[]).length?' e destinos carregados no 🧭 Ir para':'')+'.\n\nIniciar a gravação do primeiro trecho agora?'))iniciarViagem();
 }
 
 // ══ MAPA ═════════════════════════════════════════════════════
@@ -2766,7 +2765,7 @@ function toggleCamada(tipo){
 function setMapaEscopo(esc){
   if(esc==='trecho'&&!viagemAtiva){toast('Nenhum trecho ativo no momento');return;}
   if(esc==='dia'&&!(excursaoAtiva&&excursaoAtiva.diaAtivoId)){toast('Nenhum dia ativo no momento');return;}
-  if(esc==='excursao'&&!excursaoAtiva){toast('Nenhuma excursão ativa no momento');return;}
+  if(esc==='excursao'&&!excursaoAtiva){toast('Nenhuma viagem ativa no momento');return;}
   mapaEscopo=esc;
   ['tudo','excursao','dia','trecho'].forEach(function(e){
     var el=document.getElementById('me-'+e);if(el)el.classList.toggle('on',e===esc);
@@ -3426,18 +3425,18 @@ function criarCardTrecho(v){
   var acRow=document.createElement('div');
   acRow.style.cssText='display:flex;gap:8px;margin:0 14px 10px;';
   var btnCustos=document.createElement('button');
-  btnCustos.textContent='💰 Custos'+(exc?' (excursão)':'');
+  btnCustos.textContent='💰 Custos'+(exc?' (viagem)':'');
   btnCustos.style.cssText='flex:1;padding:10px 4px;background:var(--bg);border:1.5px solid var(--bdr);border-radius:10px;font-size:.78rem;font-weight:700;cursor:pointer;color:var(--t2);';
   btnCustos.addEventListener('click',(function(gid){return function(e){e.stopPropagation();abrirCustos(gid);};})(grupoId));
   var btnMochila=document.createElement('button');
-  btnMochila.textContent='🎒 Mochila'+(exc?' (excursão)':'');
+  btnMochila.textContent='🎒 Mochila'+(exc?' (viagem)':'');
   btnMochila.style.cssText='flex:1;padding:10px 4px;background:var(--bg);border:1.5px solid var(--bdr);border-radius:10px;font-size:.78rem;font-weight:700;cursor:pointer;color:var(--t2);';
   btnMochila.addEventListener('click',(function(gid){return function(e){e.stopPropagation();abrirMochila(gid);};})(grupoId));
   acRow.appendChild(btnCustos);acRow.appendChild(btnMochila);
   var acRow2=document.createElement('div');
   acRow2.style.cssText='display:flex;gap:8px;margin:0 14px 10px;';
   var btnAbast=document.createElement('button');
-  btnAbast.textContent='⛽ Abastecer'+(exc?' (excursão)':'');
+  btnAbast.textContent='⛽ Abastecer'+(exc?' (viagem)':'');
   btnAbast.style.cssText='flex:1;padding:10px 4px;background:var(--bg);border:1.5px solid var(--bdr);border-radius:10px;font-size:.78rem;font-weight:700;cursor:pointer;color:var(--t2);';
   btnAbast.addEventListener('click',(function(gid){return function(e){e.stopPropagation();abrirAbastecimento(gid);};})(grupoId));
   acRow2.appendChild(btnAbast);
@@ -3450,7 +3449,7 @@ function criarCardTrecho(v){
   return wrap;
 }
 function renderBlocoExcursao(container,ex,exId,trechos){
-  var nomeEx=ex?ex.nome:'Excursão';
+  var nomeEx=ex?ex.nome:'Viagem';
   var ativa=!!(excursaoAtiva&&excursaoAtiva.id===exId);
   var kmTotal=trechos.reduce(function(s,v){return s+kmDaTrilha(v.trilha);},0);
   var custosTotal=db.custos.filter(function(c){return c.viagemId===exId;}).reduce(function(s,c){return s+(parseFloat(c.valor)||0);},0);
@@ -3581,7 +3580,7 @@ function excluirViagem(){
   db.viagens=db.viagens.filter(function(v){return v.id!==editandoViagemId;});
   db.pontos=db.pontos.filter(function(p){return p.viagemId!==editandoViagemId;});
   if(!alvo||!alvo.excursaoId){
-    // Custos/mochila só pertencem exclusivamente a esta viagem se ela não fizer parte de uma excursão compartilhada
+    // Custos/mochila só pertencem exclusivamente a esta viagem se ela não fizer parte de uma viagem compartilhada
     db.custos=db.custos.filter(function(c){return c.viagemId!==editandoViagemId;});
     db.roupas=db.roupas.filter(function(r){return r.viagemId!==editandoViagemId;});
   }
@@ -3844,7 +3843,7 @@ function setUsoRoupa(id,val){
 }
 function sugerirMochila(){
   var g=acharGrupoMochila(mochilaViagemId);
-  if(!g){toast('Abra a mochila de uma excursão/viagem salva');return;}
+  if(!g){toast('Abra a mochila de uma viagem salva');return;}
   var tipoViagem=document.getElementById('mochilaTipo').value;
   var dias=g.diasPrevistos;
   if(!dias){
@@ -3854,7 +3853,7 @@ function sugerirMochila(){
     g.diasPrevistos=dias;salvarDb();
   }
   var historico=(db.historicoMochila||[]).filter(function(h){return h.tipoViagem===tipoViagem;});
-  if(!historico.length){toast('Ainda não há histórico de viagens tipo "'+tipoViagem+'" — registre o uso ao final de uma excursão pra começar a gerar sugestões');return;}
+  if(!historico.length){toast('Ainda não há histórico de viagens tipo "'+tipoViagem+'" — registre o uso ao final de uma viagem pra começar a gerar sugestões');return;}
   var somaPecas={},somaDias=0;
   historico.forEach(function(h){
     somaDias+=h.dias;
@@ -3869,7 +3868,7 @@ function sugerirMochila(){
     else{ db.roupas.push({id:uid(),viagemId:mochilaViagemId,tipo:tipo,qtd:qtdSugerida,qtdUsada:null}); sugeridos++; }
   });
   salvarDb();renderMochila();
-  toast(sugeridos?'Sugestão aplicada com base em '+historico.length+' excursão(ões) anteriores':'Sua mochila já está igual ou acima da sugestão do histórico');
+  toast(sugeridos?'Sugestão aplicada com base em '+historico.length+' viagem(ns) anteriores':'Sua mochila já está igual ou acima da sugestão do histórico');
 }
 function renderSugestaoMochila(){
   var g=acharGrupoMochila(mochilaViagemId);
@@ -3878,8 +3877,8 @@ function renderSugestaoMochila(){
   var tipoViagem=document.getElementById('mochilaTipo').value;
   var n=(db.historicoMochila||[]).filter(function(h){return h.tipoViagem===tipoViagem;}).length;
   box.textContent=n
-    ? '📊 '+n+' excursão(ões) desse tipo no histórico — dá pra sugerir com base nelas'
-    : '📊 Sem histórico ainda desse tipo de viagem (vai se formar conforme você encerra excursões registrando o uso)';
+    ? '📊 '+n+' viagem(ns) desse tipo no histórico — dá pra sugerir com base nelas'
+    : '📊 Sem histórico ainda desse tipo de viagem (vai se formar conforme você encerra viagens registrando o uso)';
 }
 function renderMochila(){
   var itens=db.roupas.filter(function(r){return r.viagemId===mochilaViagemId;});
