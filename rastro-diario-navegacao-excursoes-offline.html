@@ -1075,7 +1075,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
 #trilhaTimer2{font-size:2rem;font-weight:900;letter-spacing:2px;margin:10px 0;}
 #btnMarcarPonto{background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.4);color:#fff;border-radius:12px;padding:14px;font-size:1rem;font-weight:900;cursor:pointer;width:100%;margin-bottom:8px;transition:.15s;}
 #btnMarcarPonto:active{background:rgba(255,255,255,.35);}
-#btnEncerrar{background:#E76F51;border:none;color:#fff;border-radius:12px;padding:11px;font-size:.85rem;font-weight:700;cursor:pointer;width:100%;}
+#btnEncerrar{background:#E76F51;border:none;color:#fff;border-radius:12px;padding:13px;font-size:.95rem;font-weight:800;cursor:pointer;width:100%;position:sticky;top:6px;z-index:5;margin-bottom:12px;box-shadow:0 3px 10px rgba(0,0,0,.35);}
 .ponto-row{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--bdr);}
 .ponto-row:last-child{border-bottom:none;}
 .ponto-num{width:24px;height:24px;border-radius:50%;background:var(--pri);color:#fff;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:800;flex-shrink:0;}
@@ -1114,7 +1114,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
     <div class="logo">🧭 RASTRO</div>
     <div class="sub">Seu diário de viagens</div>
   </div>
-  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:auto;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v18</div>
+  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:auto;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v19</div>
 </div>
 <div id="tripBanner" onclick="abrirViagemAtiva()">
   🟢 <span id="tripBannerNome">Viagem em andamento</span> — toque para continuar
@@ -1148,27 +1148,9 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
 
   <!-- ══ TRILHA ══ -->
   <div class="scr" id="scr-trilha">
-    <!-- EXCURSÃO ATIVA (mochila + custos compartilhados entre trechos) -->
-    <div id="excursaoAtivaCard" style="display:none;background:linear-gradient(135deg,#E76F51,#C1502F);border-radius:14px;margin:12px 14px;padding:14px 16px;color:#fff;">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-        <div>
-          <div style="font-size:.7rem;opacity:.85;font-weight:700;text-transform:uppercase;letter-spacing:.5px;">Excursão ativa</div>
-          <div style="font-size:.95rem;font-weight:800;" id="excursaoNomeAtivo">Excursão</div>
-        </div>
-      </div>
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding:8px 10px;background:rgba(255,255,255,.15);border-radius:10px;">
-        <div style="font-size:.8rem;font-weight:800;" id="diaAtivoLabel">📅 Dia 1</div>
-        <button type="button" style="background:rgba(255,255,255,.25);border:1.5px solid rgba(255,255,255,.4);color:#fff;border-radius:8px;padding:6px 10px;font-size:.72rem;font-weight:700;" onclick="iniciarNovoDia()">➕ Novo dia</button>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" style="flex:1 1 40%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.4);color:#fff;border-radius:12px;padding:10px 4px;font-size:.8rem;font-weight:700;" onclick="abrirCustos(excursaoAtiva&&excursaoAtiva.id)">💰 Custos</button>
-        <button type="button" style="flex:1 1 40%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.4);color:#fff;border-radius:12px;padding:10px 4px;font-size:.8rem;font-weight:700;" onclick="abrirMochila(excursaoAtiva&&excursaoAtiva.id)">🎒 Mochila</button>
-        <button type="button" style="flex:1 1 40%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.4);color:#fff;border-radius:12px;padding:10px 4px;font-size:.8rem;font-weight:700;" onclick="abrirAbastecimento(excursaoAtiva&&excursaoAtiva.id)">⛽ Abastecer</button>
-        <button type="button" style="flex:1 1 40%;background:rgba(0,0,0,.2);border:2px solid rgba(255,255,255,.3);color:#fff;border-radius:12px;padding:10px 4px;font-size:.8rem;font-weight:700;" onclick="encerrarExcursao()">🏁 Encerrar</button>
-      </div>
-    </div>
     <!-- VIAGEM ATIVA (trecho) -->
     <div id="trilhaAtiva">
+      <button id="btnEncerrar" onclick="encerrarViagem()">⏹ Encerrar trecho</button>
       <div style="display:flex;align-items:center;justify-content:space-between;">
         <div>
           <div class="tit" id="trilhaNomeAtivo">Viagem</div>
@@ -1184,7 +1166,25 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
       <div style="font-size:.78rem;font-weight:800;color:var(--t2);margin:12px 0 6px;">Marcar ponto como:</div>
       <div id="gradeCatsTrilha" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px;"></div>
       <button class="btn btn-ghost" style="margin-bottom:8px;" onclick="abrirRegistroAtivo()">📝 Novo registro no diário</button>
-      <button id="btnEncerrar" onclick="encerrarViagem()">⏹ Encerrar trecho</button>
+    </div>
+    <!-- EXCURSÃO ATIVA (mochila + custos compartilhados entre trechos) -->
+    <div id="excursaoAtivaCard" style="display:none;background:linear-gradient(135deg,#E76F51,#C1502F);border-radius:14px;margin:12px 14px;padding:14px 16px;color:#fff;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div>
+          <div style="font-size:.7rem;opacity:.85;font-weight:700;text-transform:uppercase;letter-spacing:.5px;">Excursão ativa</div>
+          <div style="font-size:.95rem;font-weight:800;" id="excursaoNomeAtivo">Excursão</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding:8px 10px;background:rgba(255,255,255,.15);border-radius:10px;">
+        <div style="font-size:.8rem;font-weight:800;" id="diaAtivoLabel">📅 Dia 1</div>
+        <div style="font-size:.7rem;font-weight:700;opacity:.9;" id="diaAtivoData">automático pela data</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" style="flex:1 1 40%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.4);color:#fff;border-radius:12px;padding:10px 4px;font-size:.8rem;font-weight:700;" onclick="abrirCustos(excursaoAtiva&&excursaoAtiva.id)">💰 Custos</button>
+        <button type="button" style="flex:1 1 40%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.4);color:#fff;border-radius:12px;padding:10px 4px;font-size:.8rem;font-weight:700;" onclick="abrirMochila(excursaoAtiva&&excursaoAtiva.id)">🎒 Mochila</button>
+        <button type="button" style="flex:1 1 40%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.4);color:#fff;border-radius:12px;padding:10px 4px;font-size:.8rem;font-weight:700;" onclick="abrirAbastecimento(excursaoAtiva&&excursaoAtiva.id)">⛽ Abastecer</button>
+        <button type="button" style="flex:1 1 40%;background:rgba(0,0,0,.2);border:2px solid rgba(255,255,255,.3);color:#fff;border-radius:12px;padding:10px 4px;font-size:.8rem;font-weight:700;" onclick="encerrarExcursao()">🏁 Encerrar</button>
+      </div>
     </div>
     <!-- SEM VIAGEM ATIVA -->
     <div id="semViagemAtiva">
@@ -1896,6 +1896,8 @@ function renderTrilha(){
     var diaAtivo=db.dias.find(function(d){return d.id===excursaoAtiva.diaAtivoId;});
     var lblDia=document.getElementById('diaAtivoLabel');
     if(lblDia)lblDia.textContent='📅 '+(diaAtivo?diaAtivo.titulo:'Dia 1');
+    var lblData=document.getElementById('diaAtivoData');
+    if(lblData)lblData.textContent=(diaAtivo&&diaAtivo.data?dataBR(diaAtivo.data):dataBR(Date.now()))+' · muda sozinho pela data';
   }
   document.getElementById('botaoNovaExcursaoWrap').style.display=excAtiva?'none':'block';
   var btnIT=document.getElementById('btnIniciarTrecho');
@@ -1906,8 +1908,34 @@ function renderTrilha(){
     renderGradeCatsTrilha();
   }
 }
+function dataChave(ts){var d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function dataBR(ts){var d=new Date(ts);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');}
+function diasEntre(a,b){var x=new Date(dataChave(a)+'T12:00:00'),y=new Date(dataChave(b)+'T12:00:00');return Math.round((y-x)/86400000);}
+// Dia da excursão definido pela data do calendário: vira sozinho à meia-noite
+function sincronizarDia(){
+  if(!excursaoAtiva)return false;
+  var agora=Date.now(),chave=dataChave(agora);
+  var dia=db.dias.find(function(d){return d.excursaoId===excursaoAtiva.id&&d.data&&dataChave(d.data)===chave;});
+  var criado=false;
+  if(!dia){
+    var n=Math.max(1,diasEntre(excursaoAtiva.iniciada||agora,agora)+1);
+    dia=criarDia(excursaoAtiva.id,n,new Date(agora).toISOString(),'Dia '+n);criado=true;
+  }
+  if(excursaoAtiva.diaAtivoId===dia.id&&!criado)return false;
+  excursaoAtiva.diaAtivoId=dia.id;
+  salvarDb();salvarExcursaoAtiva();
+  return dia;
+}
+function conferirVirada(){
+  if(!excursaoAtiva)return;
+  var r=sincronizarDia();
+  if(r){renderTrilha();toast('📅 '+r.titulo+' iniciado ('+dataBR(Date.now())+')');}
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)conferirVirada();});
+setInterval(conferirVirada,60000);
 function garantirDiaAtivo(){
   if(!excursaoAtiva)return;
+  sincronizarDia();
   if(excursaoAtiva.diaAtivoId && db.dias.some(function(d){return d.id===excursaoAtiva.diaAtivoId;}))return;
   var diasDaExcursao=db.dias.filter(function(d){return d.excursaoId===excursaoAtiva.id;}).sort(function(a,b){return b.numero-a.numero;});
   var dia=diasDaExcursao[0]||criarDia(excursaoAtiva.id,1,new Date().toISOString(),'Dia 1');
@@ -1951,7 +1979,7 @@ function encerrarExcursao(){
   var ex=db.excursoes.find(function(x){return x.id===excursaoAtiva.id;});
   if(ex){
     ex.encerrada=Date.now();
-    ex.dias=Math.max(1,Math.ceil((ex.encerrada-ex.iniciada)/86400000));
+    ex.dias=Math.max(1,diasEntre(ex.iniciada,ex.encerrada)+1);
     registrarHistoricoMochila(ex);
   }
   salvarDb();
@@ -1977,6 +2005,7 @@ function iniciarViagem(ficarNoMapa){
     nome=excursaoAtiva.nome+' — Trecho '+(nTrechos+1);
   }
   var obs='';
+  if(excursaoAtiva)sincronizarDia();
   viagemAtiva={id:uid(),nome:nome,obs:obs,excursaoId:excursaoAtiva?excursaoAtiva.id:null,diaId:excursaoAtiva?excursaoAtiva.diaAtivoId:null,inicio:Date.now(),watchId:null,buffer:[],timerInt:null};
   // Persistir no localStorage para sobreviver saída do app (câmera, etc.)
   salvarViagemAtiva();
