@@ -1124,7 +1124,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
     <div class="sub">Seu diário de viagens</div>
   </div>
   <div id="appBloq" onclick="bloquearTela()" title="Bloquear a tela para não tocar sem querer" style="cursor:pointer;margin-left:auto;align-self:center;font-size:.8rem;font-weight:800;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">🔒</div>
-  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:8px;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v26</div>
+  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:8px;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v28</div>
 </div>
 <div id="tripBanner" onclick="abrirViagemAtiva()">
   🟢 <span id="tripBannerNome">Trecho em andamento</span> — toque para continuar
@@ -1197,6 +1197,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
         <div style="font-size:.8rem;font-weight:800;" id="diaAtivoLabel">📅 Dia 1</div>
         <div style="font-size:.7rem;font-weight:700;opacity:.9;" id="diaAtivoData">automático pela data</div>
       </div>
+      <div id="resumoAtivo" style="margin-bottom:10px;"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" style="flex:1 1 40%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.4);color:#fff;border-radius:12px;padding:10px 4px;font-size:.8rem;font-weight:700;" onclick="abrirCustos(excursaoAtiva&&excursaoAtiva.id)">💰 Custos</button>
         <button type="button" style="flex:1 1 40%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.4);color:#fff;border-radius:12px;padding:10px 4px;font-size:.8rem;font-weight:700;" onclick="abrirMochila(excursaoAtiva&&excursaoAtiva.id)">🎒 Mochila</button>
@@ -1495,6 +1496,20 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
 </div>
 
 <!-- MODAL CUSTOS DA VIAGEM -->
+<div class="overlay" id="ovOrc">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head"><h2>🎯 Orçamento da viagem</h2><button class="close-btn" onclick="fecharModal('ovOrc')">✕</button></div>
+    <div class="sheet-body">
+      <div style="font-size:.78rem;color:var(--t3);margin-bottom:10px;">Opcional. Defina o quanto pretende gastar e acompanhe durante a viagem. Pode preencher só o total, só as categorias, ou os dois.</div>
+      <div class="fg"><label class="lbl">Total previsto (R$)</label><input type="number" min="0" step="0.01" class="inp" id="orcTotal" placeholder="0,00"></div>
+      <div style="font-size:.74rem;font-weight:800;color:var(--t2);margin:6px 0;">Por categoria (opcional)</div>
+      <div id="orcCats"></div>
+      <button class="btn btn-pri" style="margin-top:10px;" onclick="salvarOrcamento()">Salvar orçamento</button>
+      <button class="btn btn-ghost" style="margin-top:8px;" onclick="limparOrcamento()">Remover orçamento</button>
+    </div>
+  </div>
+</div>
 <div class="overlay" id="ovCustos">
   <div class="sheet">
     <div class="sheet-handle"></div>
@@ -1703,7 +1718,8 @@ var CATS=[
   {id:'outro',ic:'🗺️',nome:'Outro'},
 ];
 
-function salvarDb(){try{localStorage.setItem(DB_KEY,JSON.stringify({viagens:db.viagens,pontos:db.pontos,custos:db.custos,roupas:db.roupas,excursoes:db.excursoes,historicoMochila:db.historicoMochila,dias:db.dias,abastecimentos:db.abastecimentos,diario:db.diario,mapasOffline:db.mapasOffline,planos:db.planos,schemaVersion:db.schemaVersion}));}catch(e){toast('Erro ao salvar');}}
+function salvarDb(){try{localStorage.setItem(DB_KEY,JSON.stringify({viagens:db.viagens,pontos:db.pontos,custos:db.custos,roupas:db.roupas,excursoes:db.excursoes,historicoMochila:db.historicoMochila,dias:db.dias,abastecimentos:db.abastecimentos,diario:db.diario,mapasOffline:db.mapasOffline,planos:db.planos,schemaVersion:db.schemaVersion}));}catch(e){toast('Erro ao salvar');}
+  try{if(typeof renderResumoAtivo==='function')renderResumoAtivo();}catch(e){}}
 function carregarDb(){
   try{var r=localStorage.getItem(DB_KEY);if(r){var d=JSON.parse(r);db.viagens=d.viagens||[];db.pontos=d.pontos||[];db.custos=d.custos||[];db.roupas=d.roupas||[];db.excursoes=d.excursoes||[];db.historicoMochila=d.historicoMochila||[];db.dias=d.dias||[];db.abastecimentos=d.abastecimentos||[];db.diario=d.diario||[];db.mapasOffline=d.mapasOffline||[];db.planos=d.planos||[];db.schemaVersion=d.schemaVersion||1;}}catch(e){}
   migrarSchema();
@@ -1997,6 +2013,7 @@ function renderTrilha(){
   }
   document.getElementById('botaoNovaExcursaoWrap').style.display=excAtiva?'none':'block';
   var ew=document.getElementById('encerrarViagemWrap');if(ew)ew.style.display=excAtiva?'block':'none';
+  renderResumoAtivo();
   var btnIT=document.getElementById('btnIniciarTrecho');
   if(btnIT)btnIT.textContent=excAtiva?'▶️ Iniciar novo trecho':'▶️ Iniciar trecho sem viagem';
   if(ativa){
@@ -3575,6 +3592,157 @@ function criarCardTrecho(v,dentroViagem){
   wrap.appendChild(btnShare);
   return wrap;
 }
+
+// ══ ORÇAMENTO E RESUMO DA VIAGEM ═════════════════════════════
+var orcExId=null;
+function orcInfo(exId){
+  var ex=db.excursoes.find(function(x){return x.id===exId;});
+  var o=(ex&&ex.orcamento)||{total:null,cats:{}};
+  var cats=o.cats||{};
+  var soma=Object.keys(cats).reduce(function(a,k){return a+(parseFloat(cats[k])||0);},0);
+  var total=parseFloat(o.total)||soma||parseFloat(ex&&ex.custoPrevisto)||0;
+  var gasto={},gt=0;
+  db.custos.forEach(function(c){if(c.viagemId===exId){var v=parseFloat(c.valor)||0;gasto[c.cat]=(gasto[c.cat]||0)+v;gt+=v;}});
+  return {total:total,cats:cats,gasto:gasto,gastoTotal:gt,tem:total>0||soma>0};
+}
+function corOrc(p){return p>100?'#E5484D':(p>=80?'#F5A524':'#52B788');}
+function abrirOrcamento(exId){
+  orcExId=exId;var ex=db.excursoes.find(function(x){return x.id===exId;});if(!ex){toast('Abra a partir de uma viagem');return;}
+  var o=ex.orcamento||{total:null,cats:{}};
+  document.getElementById('orcTotal').value=o.total!=null?o.total:(ex.custoPrevisto||'');
+  var el=document.getElementById('orcCats');el.innerHTML='';
+  Object.keys(CUSTO_CATS).forEach(function(k){
+    var d=document.createElement('div');d.className='fg';
+    d.innerHTML='<label class="lbl">'+CUSTO_CATS[k]+'</label><input type="number" min="0" step="0.01" class="inp" id="orc_'+k+'" placeholder="0,00" value="'+((o.cats&&o.cats[k])||'')+'">';
+    el.appendChild(d);
+  });
+  abrirModal('ovOrc');
+}
+function orcAtualizarTelas(){salvarDb();if(typeof renderTrilha==='function')renderTrilha();renderDiario();try{if(document.getElementById('ovCustos').classList.contains('on'))renderCustos();}catch(e){}}
+function salvarOrcamento(){
+  var ex=db.excursoes.find(function(x){return x.id===orcExId;});if(!ex)return;
+  var cats={};Object.keys(CUSTO_CATS).forEach(function(k){var v=parseFloat(document.getElementById('orc_'+k).value);if(v>0)cats[k]=v;});
+  var t=parseFloat(document.getElementById('orcTotal').value);
+  ex.orcamento={total:t>0?t:null,cats:cats};
+  fecharModal('ovOrc');orcAtualizarTelas();toast('🎯 Orçamento salvo');
+}
+function limparOrcamento(){
+  var ex=db.excursoes.find(function(x){return x.id===orcExId;});if(!ex)return;
+  ex.orcamento=null;ex.custoPrevisto='';fecharModal('ovOrc');orcAtualizarTelas();toast('Orçamento removido');
+}
+function usoDelta(exId,rid,d){
+  var r=db.roupas.find(function(x){return x.id===rid;});if(!r)return;
+  mochilaViagemId=exId;
+  r.qtdUsada=Math.max(0,Math.min(r.qtd,(r.qtdUsada||0)+d));
+  sincronizarHistoricoMochila();salvarDb();
+}
+function renderResumoAtivo(){
+  var el=document.getElementById('resumoAtivo');if(!el)return;
+  if(!excursaoAtiva){el.innerHTML='';return;}
+  var exId=excursaoAtiva.id,o=orcInfo(exId);
+  var box=document.createElement('div');box.style.cssText='background:rgba(255,255,255,.14);border-radius:12px;padding:10px;';
+  var h='<div style="font-size:.74rem;font-weight:800;margin-bottom:6px;">📊 Resumo da viagem</div>';
+  // gastos
+  var pct=o.total>0?Math.round(o.gastoTotal/o.total*100):0;
+  h+='<div style="font-size:.85rem;font-weight:900;">💰 '+fmtReais(o.gastoTotal)+(o.total>0?' <span style="font-weight:700;opacity:.85;">de '+fmtReais(o.total)+' ('+pct+'%)</span>':'')+'</div>';
+  if(o.total>0){
+    h+='<div style="height:8px;background:rgba(0,0,0,.25);border-radius:6px;margin:5px 0;overflow:hidden;"><div style="height:100%;width:'+Math.min(100,pct)+'%;background:'+corOrc(pct)+';"></div></div>';
+    h+='<div style="font-size:.7rem;opacity:.9;">'+(o.gastoTotal<=o.total?'Restam '+fmtReais(o.total-o.gastoTotal):'Passou '+fmtReais(o.gastoTotal-o.total)+' do orçamento')+'</div>';
+  }
+  var ks=Object.keys(CUSTO_CATS).filter(function(k){return o.gasto[k]||o.cats[k];});
+  if(ks.length){
+    h+='<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">';
+    ks.forEach(function(k){
+      var g=o.gasto[k]||0,b=parseFloat(o.cats[k])||0,over=b>0&&g>b;
+      h+='<span style="background:'+(over?'rgba(229,72,77,.55)':'rgba(0,0,0,.22)')+';border-radius:8px;padding:4px 7px;font-size:.7rem;font-weight:700;">'+CUSTO_CATS[k].split(' ')[0]+' '+fmtReais(g)+(b>0?' / '+fmtReais(b):'')+'</span>';
+    });
+    h+='</div>';
+  }
+  box.innerHTML=h;
+  var bar=document.createElement('div');bar.style.cssText='display:flex;gap:6px;margin-top:8px;';
+  [['＋ Custo',function(){abrirCustos(exId);}],['⛽ Abastecer',function(){abrirAbastecimento(exId);}],['🎯 Orçamento',function(){abrirOrcamento(exId);}]].forEach(function(d){
+    var b=document.createElement('button');b.type='button';b.textContent=d[0];
+    b.style.cssText='flex:1;padding:8px 2px;border-radius:9px;border:1.5px solid rgba(255,255,255,.4);background:rgba(255,255,255,.2);color:#fff;font-size:.72rem;font-weight:800;cursor:pointer;';
+    b.addEventListener('click',d[1]);bar.appendChild(b);
+  });
+  box.appendChild(bar);
+  // km
+  var kc=0,kp=0;
+  db.viagens.filter(function(v){return v.excursaoId===exId;}).forEach(function(v){var k=kmPorModo(v.trilha);kc+=k.carro;kp+=k.trilha;});
+  if(viagemAtiva&&viagemAtiva.excursaoId===exId){var k2=kmPorModo(viagemAtiva.buffer);kc+=k2.carro;kp+=k2.trilha;}
+  var hk=document.createElement('div');hk.style.cssText='margin-top:10px;font-size:.78rem;font-weight:700;';
+  hk.textContent='🐾 '+fmtKm(kc+kp)+(kp>0?' · 🚗 '+fmtKm(kc)+' · 🥾 '+fmtKm(kp):'');
+  box.appendChild(hk);
+  // roupas
+  var it=db.roupas.filter(function(r){return r.viagemId===exId;});
+  var mb=document.createElement('div');mb.style.cssText='margin-top:10px;border-top:1px solid rgba(255,255,255,.25);padding-top:8px;';
+  if(!it.length){
+    mb.innerHTML='<div style="font-size:.74rem;opacity:.9;">🎒 Nenhuma peça na mochila. Toque em Mochila para montar.</div>';
+  }else{
+    var lev=it.reduce(function(a,r){return a+r.qtd;},0),us=it.reduce(function(a,r){return a+(r.qtdUsada||0);},0);
+    var t=document.createElement('div');t.style.cssText='font-size:.8rem;font-weight:900;margin-bottom:4px;';
+    t.textContent='🎒 Disponíveis: '+(lev-us)+' de '+lev+' peças (já usou '+us+')';mb.appendChild(t);
+    it.forEach(function(r){
+      var tp=TIPOS_ROUPA[r.tipo]||{ic:'🗂️',nome:r.tipo},u=r.qtdUsada||0,livre=r.qtd-u;
+      var row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:6px;padding:4px 0;font-size:.78rem;';
+      var nm=document.createElement('div');nm.style.cssText='flex:1;font-weight:700;'+(livre===0?'opacity:.6;':'');
+      nm.textContent=tp.ic+' '+tp.nome+': '+livre+' livre'+(livre!==1?'s':'')+' de '+r.qtd;row.appendChild(nm);
+      function sb(txt,d){var b=document.createElement('button');b.type='button';b.textContent=txt;
+        b.style.cssText='padding:6px 9px;border-radius:8px;border:1.5px solid rgba(255,255,255,.4);background:rgba(255,255,255,.2);color:#fff;font-size:.72rem;font-weight:800;cursor:pointer;';
+        b.addEventListener('click',function(){usoDelta(exId,r.id,d);});row.appendChild(b);}
+      sb('−',-1);sb('usei +1',1);
+      mb.appendChild(row);
+    });
+  }
+  box.appendChild(mb);
+  el.innerHTML='';el.appendChild(box);
+}
+var resumosAbertos={};
+function fmtReais(v){return 'R$ '+(v||0).toFixed(2).replace('.',',');}
+function renderResumoViagem(box,exId,ex,trechos,ini,fimT){
+  var aberto=!!resumosAbertos[exId];
+  var tg=document.createElement('button');tg.type='button';
+  tg.textContent=(aberto?'▾ ':'▸ ')+'📊 Resumo da viagem';
+  tg.style.cssText='width:100%;margin-top:10px;padding:10px;background:var(--bg);border:1.5px solid var(--bdr);border-radius:10px;font-size:.82rem;font-weight:800;color:var(--t1);cursor:pointer;text-align:left;';
+  tg.addEventListener('click',function(e){e.stopPropagation();resumosAbertos[exId]=!aberto;renderDiario();});
+  box.appendChild(tg);
+  if(!aberto)return;
+  var ids=trechos.map(function(v){return v.id;});
+  var km={carro:0,trilha:0},ms=0;
+  trechos.forEach(function(v){var k=kmPorModo(v.trilha);km.carro+=k.carro;km.trilha+=k.trilha;if(v.fim&&v.inicio)ms+=v.fim-v.inicio;});
+  var custos=db.custos.filter(function(c){return c.viagemId===exId;});
+  var totC=custos.reduce(function(a,c){return a+(parseFloat(c.valor)||0);},0);
+  var porCat={};custos.forEach(function(c){porCat[c.cat]=(porCat[c.cat]||0)+(parseFloat(c.valor)||0);});
+  var ab=db.abastecimentos.filter(function(a){return a.grupoId===exId;});
+  var litros=ab.reduce(function(a,x){return a+(x.litros||0);},0);
+  var pts=db.pontos.filter(function(p){return ids.indexOf(p.viagemId)>-1;});
+  var porPt={};pts.forEach(function(p){porPt[p.cat]=(porPt[p.cat]||0)+1;});
+  var regs=db.diario.filter(function(r){return r.excursaoId===exId;}).length;
+  var fotos=pts.filter(function(p){return p.foto;}).length+db.diario.filter(function(r){return r.excursaoId===exId&&r.foto;}).length;
+  var it=db.roupas.filter(function(r){return r.viagemId===exId;});
+  var levou=it.reduce(function(a,r){return a+r.qtd;},0);
+  var usou=it.reduce(function(a,r){return a+(r.qtdUsada||0);},0);
+  var semResp=it.filter(function(r){return r.qtdUsada==null;}).length;
+  var nDias=ex&&ex.dias?ex.dias:Math.max(1,diasEntre(ini,fimT||Date.now())+1);
+  var linhas=[];
+  function L(ic,t,v){linhas.push('<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--bdr);font-size:.8rem;"><span style="color:var(--t2);">'+ic+' '+t+'</span><span style="font-weight:800;color:var(--t1);text-align:right;">'+v+'</span></div>');}
+  L('📅','Duração',nDias+' dia'+(nDias!==1?'s':'')+(ms?' · '+fmtDur(ms)+' gravados':''));
+  L('🐾','Distância total',fmtKm(km.carro+km.trilha));
+  if(km.carro>0)L('🚗','De carro',fmtKm(km.carro));
+  if(km.trilha>0)L('🥾','A pé (trilha)',fmtKm(km.trilha));
+  L('🧭','Percursos',String(trechos.length));
+  var oi=orcInfo(exId);
+  L('💰','Custos',totC?fmtReais(totC):'sem lançamentos');
+  if(oi.total>0){var pp=Math.round(totC/oi.total*100);L('🎯','Orçamento',fmtReais(oi.total)+' · usou '+pp+'%'+(totC>oi.total?' (estourou '+fmtReais(totC-oi.total)+')':' · sobra '+fmtReais(oi.total-totC)));}
+  Object.keys(CUSTO_CATS).forEach(function(k){var g=porCat[k]||0,b=parseFloat(oi.cats[k])||0;if(g||b)L('&nbsp;&nbsp;&nbsp;·',(CUSTO_CATS[k]).replace(/^\S+\s/,''),fmtReais(g)+(b?' / '+fmtReais(b):''));});
+  if(ab.length){L('⛽','Abastecimentos',ab.length+' · '+litros.toFixed(1).replace('.',',')+' L');if(litros>0&&km.carro>0)L('📉','Consumo estimado',(km.carro/litros).toFixed(1).replace('.',',')+' km/L');}
+  if(totC&&(km.carro+km.trilha)>0)L('➗','Custo por km',fmtReais(totC/(km.carro+km.trilha)));
+  if(pts.length)L('📍','Pontos marcados',pts.length+' · '+Object.keys(porPt).sort(function(a,b){return porPt[b]-porPt[a];}).slice(0,3).map(function(k){return catById(k).ic+porPt[k];}).join(' '));
+  if(regs||fotos)L('📝','Diário / fotos',regs+' registro'+(regs!==1?'s':'')+' · '+fotos+' foto'+(fotos!==1?'s':''));
+  if(it.length)L('🎒','Mochila',(ex&&ex.mochilaFechada?'encerrada · ':'')+'levou '+levou+' · usou '+usou+(semResp?' · '+semResp+' sem resposta':'')+(levou>usou&&!semResp?' · sobraram '+(levou-usou):''));
+  var p=document.createElement('div');p.style.cssText='padding:6px 4px 2px;';p.innerHTML=linhas.join('');
+  box.appendChild(p);
+}
 var mochilasAbertas={}; // exId -> true/false
 function diarioMochilaUso(exId,rid,modo){
   mochilaViagemId=exId;mochilasAbertas[exId]=true;
@@ -3738,11 +3906,13 @@ function renderBlocoExcursao(container,ex,exId,trechos){
       '<span class="bdg" style="background:'+(uso.pend?'#FFF3E0;color:#8A5A00':'var(--bg);color:var(--t2)')+';">'+uso.txt+'</span>'+
     '</div>';
   box.appendChild(tit);
+  renderResumoViagem(box,exId,ex,trechos,ini,fimT);
   var bs='flex:1 1 40%;padding:10px 4px;background:var(--bg);border:1.5px solid var(--bdr);border-radius:10px;font-size:.78rem;font-weight:700;cursor:pointer;color:var(--t2);';
   var ac=document.createElement('div');ac.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;';
   function bt(txt,fn,estilo){var b=document.createElement('button');b.type='button';b.textContent=txt;b.style.cssText=estilo||bs;b.addEventListener('click',function(e){e.stopPropagation();fn();});ac.appendChild(b);return b;}
   bt(uso.pend&&ex&&ex.encerrada?'🎒 Registrar uso da mochila':'🎒 Mochila',function(){abrirMochila(exId);},uso.pend&&ex&&ex.encerrada?bs+'background:#FFF3E0;border-color:#F0C36D;color:#8A5A00;':bs);
   bt('💰 Custos',function(){abrirCustos(exId);});
+  bt('🎯 Orçamento',function(){abrirOrcamento(exId);});
   bt('⛽ Abastecer',function(){abrirAbastecimento(exId);});
   bt('🗺️ Ver no mapa',function(){verExcursaoMapa(exId);});
   box.appendChild(ac);
@@ -4236,6 +4406,13 @@ function renderMochila(){
     inpUso.style.cssText='width:52px;padding:4px 6px;border:1px solid var(--bdr);border-radius:6px;font-size:.8rem;';
     inpUso.addEventListener('change',(function(id){return function(e){setUsoRoupa(id,e.target.value);};})(r.id));
     usoRow.appendChild(inpUso);
+    [['✔ Usei',function(id,q){return q;},'#2D6A4F'],['✖ Não usei',function(id,q){return 0;},'#C1502F']].forEach(function(d){
+      var bb=document.createElement('button');bb.type='button';bb.textContent=d[0];
+      var on=(d[0][0]==='✔')?(r.qtdUsada!=null&&r.qtdUsada>=r.qtd):(r.qtdUsada===0);
+      bb.style.cssText='padding:6px 8px;border-radius:8px;font-size:.7rem;font-weight:800;cursor:pointer;border:1.5px solid '+(on?d[2]:'var(--bdr)')+';background:'+(on?d[2]:'#fff')+';color:'+(on?'#fff':'var(--t2)')+';';
+      bb.addEventListener('click',(function(id,q){return function(){setUsoRoupa(id,String(q));};})(r.id,d[1](r.id,r.qtd)));
+      usoRow.appendChild(bb);
+    });
     info.appendChild(usoRow);
     var btnR=document.createElement('button');btnR.className='edit-btn';btnR.textContent='🗑️';
     btnR.addEventListener('click',(function(id){return function(){removerRoupa(id);};})(r.id));
