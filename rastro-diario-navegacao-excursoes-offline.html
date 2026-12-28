@@ -1124,7 +1124,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
     <div class="sub">Seu diário de viagens</div>
   </div>
   <div id="appBloq" onclick="bloquearTela()" title="Bloquear a tela para não tocar sem querer" style="cursor:pointer;margin-left:auto;align-self:center;font-size:.8rem;font-weight:800;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">🔒</div>
-  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:8px;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v28</div>
+  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:8px;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v29</div>
 </div>
 <div id="tripBanner" onclick="abrirViagemAtiva()">
   🟢 <span id="tripBannerNome">Trecho em andamento</span> — toque para continuar
@@ -3588,7 +3588,18 @@ function criarCardTrecho(v,dentroViagem){
   btnShare.addEventListener('click',(function(vid){return function(e){e.stopPropagation();compartilharViagem(vid);};})(v.id));
   card.addEventListener('click',(function(vid){return function(){abrirDetViagem(vid);};})(v.id));
   wrap.appendChild(card);
-  if(!dentroViagem){wrap.appendChild(acRow);wrap.appendChild(acRow2);}
+  if(!dentroViagem){
+    var kmS=kmDaTrilha(v.trilha),kmPS=kmPorModo(v.trilha).trilha;
+    var gS=db.custos.filter(function(c){return c.viagemId===v.id;}).reduce(function(a,c){return a+(parseFloat(c.valor)||0);},0);
+    var lS=db.abastecimentos.filter(function(a){return a.grupoId===v.id;}).reduce(function(a,x){return a+(x.litros||0);},0);
+    var tl2=document.createElement('div');tl2.style.cssText='margin:0 14px;';
+    tl2.innerHTML=tilesResumo(kmS,kmPS,gS,0,null,lS);
+    wrap.appendChild(tl2);
+    var rb=document.createElement('div');rb.style.cssText='margin:0 14px 8px;';
+    renderResumoViagem(rb,v.id,null,[v],v.inicio,v.fim||null);
+    wrap.appendChild(rb);
+    wrap.appendChild(acRow);wrap.appendChild(acRow2);
+  }
   wrap.appendChild(btnShare);
   return wrap;
 }
@@ -3696,6 +3707,15 @@ function renderResumoAtivo(){
   }
   box.appendChild(mb);
   el.innerHTML='';el.appendChild(box);
+}
+function tilesResumo(km,kmPe,gasto,orc,dias,litros,mochila){
+  function t(ic,rot,val,sub,cor){return '<div style="flex:1 1 30%;min-width:96px;background:var(--bg);border-radius:10px;padding:8px 6px;text-align:center;"><div style="font-size:.62rem;color:var(--t3);font-weight:700;">'+ic+' '+rot+'</div><div style="font-size:.95rem;font-weight:900;color:'+(cor||'var(--t1)')+';margin-top:2px;">'+val+'</div>'+(sub?'<div style="font-size:.6rem;color:var(--t3);margin-top:1px;">'+sub+'</div>':'')+'</div>';}
+  var h='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">';
+  h+=t('🐾','Rodou',fmtKm(km),kmPe>0?'🥾 '+fmtKm(kmPe)+' a pé':'');
+  var pp=orc>0?Math.round(gasto/orc*100):0;
+  h+=t('💰','Gastou',fmtReais(gasto||0),orc>0?'de '+fmtReais(orc)+' ('+pp+'%)':'sem orçamento',orc>0&&gasto>orc?'#E5484D':'');
+  if(dias!=null)h+=t('📅','Dias',String(dias),litros>0?'⛽ '+litros.toFixed(1).replace('.',',')+' L':'');
+  return h+'</div>';
 }
 var resumosAbertos={};
 function fmtReais(v){return 'R$ '+(v||0).toFixed(2).replace('.',',');}
@@ -3906,6 +3926,11 @@ function renderBlocoExcursao(container,ex,exId,trechos){
       '<span class="bdg" style="background:'+(uso.pend?'#FFF3E0;color:#8A5A00':'var(--bg);color:var(--t2)')+';">'+uso.txt+'</span>'+
     '</div>';
   box.appendChild(tit);
+  var tl=document.createElement('div');
+  var oiH=orcInfo(exId);
+  var litH=db.abastecimentos.filter(function(a){return a.grupoId===exId;}).reduce(function(a,x){return a+(x.litros||0);},0);
+  tl.innerHTML=tilesResumo(kmTotal,kmPe,custosTotal,oiH.total,nDias,litH);
+  box.appendChild(tl);
   renderResumoViagem(box,exId,ex,trechos,ini,fimT);
   var bs='flex:1 1 40%;padding:10px 4px;background:var(--bg);border:1.5px solid var(--bdr);border-radius:10px;font-size:.78rem;font-weight:700;cursor:pointer;color:var(--t2);';
   var ac=document.createElement('div');ac.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;';
