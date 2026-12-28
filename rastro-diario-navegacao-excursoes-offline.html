@@ -1124,7 +1124,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
     <div class="sub">Seu diário de viagens</div>
   </div>
   <div id="appBloq" onclick="bloquearTela()" title="Bloquear a tela para não tocar sem querer" style="cursor:pointer;margin-left:auto;align-self:center;font-size:.8rem;font-weight:800;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">🔒</div>
-  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:8px;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v25</div>
+  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:8px;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v26</div>
 </div>
 <div id="tripBanner" onclick="abrirViagemAtiva()">
   🟢 <span id="tripBannerNome">Trecho em andamento</span> — toque para continuar
@@ -3592,6 +3592,23 @@ function diarioMochilaAdd(exId){
   sincronizarHistoricoMochila();salvarDb();mochilasAbertas[exId]=true;renderDiario();
   toast('Peça adicionada à mochila 🎒');
 }
+function diarioMochilaFechar(exId){
+  var ex=db.excursoes.find(function(x){return x.id===exId;});if(!ex)return;
+  mochilaViagemId=exId;
+  var it=db.roupas.filter(function(r){return r.viagemId===exId;});
+  var sem=it.filter(function(r){return r.qtdUsada==null;});
+  if(sem.length&&!confirm(sem.length+' peça(s) sem resposta serão marcadas como NÃO usadas. Encerrar a mochila?'))return;
+  sem.forEach(function(r){r.qtdUsada=0;});
+  ex.mochilaFechada=Date.now();
+  sincronizarHistoricoMochila();salvarDb();
+  var sobra=it.reduce(function(a,r){return a+Math.max(0,r.qtd-(r.qtdUsada||0));},0);
+  mochilasAbertas[exId]=false;renderDiario();
+  toast('🎒 Mochila encerrada'+(sobra?' · levou '+sobra+' peça(s) a mais do que usou':' · nada sobrando')+'. Banco de sugestões atualizado');
+}
+function diarioMochilaReabrir(exId){
+  var ex=db.excursoes.find(function(x){return x.id===exId;});if(!ex)return;
+  ex.mochilaFechada=null;salvarDb();mochilasAbertas[exId]=true;renderDiario();
+}
 function diarioMochilaTudo(exId){mochilaViagemId=exId;mochilasAbertas[exId]=true;usarTudoMochila();renderDiario();}
 function diarioMochilaRemover(exId,rid){
   if(!confirm('Tirar esta peça da mochila?'))return;
@@ -3600,7 +3617,9 @@ function diarioMochilaRemover(exId,rid){
 function renderMochilaDiario(box,exId){
   var itens=db.roupas.filter(function(r){return r.viagemId===exId;});
   var uso=usoMochilaInfo(exId);
-  var aberta=mochilasAbertas[exId]!==undefined?mochilasAbertas[exId]:uso.pend;
+  var exo=db.excursoes.find(function(x){return x.id===exId;});
+  var fechada=!!(exo&&exo.mochilaFechada);
+  var aberta=mochilasAbertas[exId]!==undefined?mochilasAbertas[exId]:(uso.pend&&!!(exo&&exo.encerrada));
   var wrap=document.createElement('div');
   wrap.style.cssText='margin-top:10px;border:1.5px solid var(--bdr);border-radius:12px;overflow:hidden;';
   var h=document.createElement('div');
@@ -3612,6 +3631,19 @@ function renderMochilaDiario(box,exId){
   if(aberta){
     var corpo=document.createElement('div');corpo.style.cssText='padding:8px 10px;';
     if(!itens.length){corpo.innerHTML='<div style="font-size:.78rem;color:var(--t3);padding:6px 2px;">Nenhuma peça. Adicione abaixo o que você levou.</div>';}
+    if(fechada){
+      itens.forEach(function(r){
+        var t=TIPOS_ROUPA[r.tipo]||{ic:'🗂️',nome:r.tipo},u=r.qtdUsada==null?0:r.qtdUsada;
+        var row=document.createElement('div');row.style.cssText='display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--bdr);font-size:.8rem;color:var(--t1);';
+        row.innerHTML='<span>'+t.ic+' '+t.nome+'</span><span style="font-weight:800;color:'+(u>=r.qtd?'#2D6A4F':(u===0?'#C1502F':'#B7791F'))+';">levou '+r.qtd+' · usou '+u+'</span>';
+        corpo.appendChild(row);
+      });
+      var rb=document.createElement('button');rb.type='button';rb.textContent='↩ Reabrir mochila para editar';
+      rb.style.cssText='width:100%;margin-top:10px;padding:9px;border-radius:9px;border:1.5px solid var(--bdr);background:#fff;font-size:.78rem;font-weight:700;color:var(--t2);cursor:pointer;';
+      rb.addEventListener('click',function(e){e.stopPropagation();diarioMochilaReabrir(exId);});
+      corpo.appendChild(rb);
+      wrap.appendChild(corpo);box.appendChild(wrap);return;
+    }
     itens.forEach(function(r){
       var t=TIPOS_ROUPA[r.tipo]||{ic:'🗂️',nome:r.tipo};
       var sim=r.qtdUsada!=null&&r.qtdUsada>=r.qtd, nao=r.qtdUsada===0;
@@ -3653,8 +3685,14 @@ function renderMochilaDiario(box,exId){
       tudo.addEventListener('click',function(e){e.stopPropagation();diarioMochilaTudo(exId);});
       corpo.appendChild(tudo);
     }
+    if(itens.length){
+      var fc=document.createElement('button');fc.type='button';fc.textContent='✅ Encerrar mochila';
+      fc.style.cssText='width:100%;margin-top:10px;padding:12px;border-radius:10px;border:none;background:#2D6A4F;color:#fff;font-size:.88rem;font-weight:800;cursor:pointer;';
+      fc.addEventListener('click',function(e){e.stopPropagation();diarioMochilaFechar(exId);});
+      corpo.appendChild(fc);
+    }
     var tp=document.createElement('div');tp.style.cssText='font-size:.66rem;color:var(--t3);margin-top:8px;';
-    tp.textContent='O que você marcar como usado alimenta as sugestões das próximas mochilas.';
+    tp.textContent='O que você marcar como usado alimenta as sugestões das próximas mochilas. Ao encerrar, o que ficou sem resposta conta como não usado.';
     corpo.appendChild(tp);
     wrap.appendChild(corpo);
   }
@@ -3664,8 +3702,10 @@ var viagensAbertas={}; // exId -> true/false (a viagem ativa abre sozinha)
 function usoMochilaInfo(exId){
   var it=db.roupas.filter(function(r){return r.viagemId===exId;});
   if(!it.length)return {txt:'🎒 sem mochila',pend:false};
+  var exo=db.excursoes.find(function(x){return x.id===exId;});
+  if(exo&&exo.mochilaFechada)return {txt:'🎒 mochila encerrada ✓',pend:false,fechada:true};
   var u=it.filter(function(r){return r.qtdUsada!=null;}).length;
-  return u===it.length?{txt:'🎒 uso registrado ✓',pend:false}:{txt:'🎒 registrar uso ('+u+'/'+it.length+')',pend:true};
+  return u===it.length?{txt:'🎒 falta encerrar a mochila',pend:true}:{txt:'🎒 registrar uso ('+u+'/'+it.length+')',pend:true};
 }
 function renderBlocoExcursao(container,ex,exId,trechos){
   var nomeEx=ex?ex.nome:'Viagem';
@@ -3701,7 +3741,7 @@ function renderBlocoExcursao(container,ex,exId,trechos){
   var bs='flex:1 1 40%;padding:10px 4px;background:var(--bg);border:1.5px solid var(--bdr);border-radius:10px;font-size:.78rem;font-weight:700;cursor:pointer;color:var(--t2);';
   var ac=document.createElement('div');ac.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;';
   function bt(txt,fn,estilo){var b=document.createElement('button');b.type='button';b.textContent=txt;b.style.cssText=estilo||bs;b.addEventListener('click',function(e){e.stopPropagation();fn();});ac.appendChild(b);return b;}
-  bt(uso.pend?'🎒 Registrar uso da mochila':'🎒 Mochila',function(){abrirMochila(exId);},uso.pend?bs+'background:#FFF3E0;border-color:#F0C36D;color:#8A5A00;':bs);
+  bt(uso.pend&&ex&&ex.encerrada?'🎒 Registrar uso da mochila':'🎒 Mochila',function(){abrirMochila(exId);},uso.pend&&ex&&ex.encerrada?bs+'background:#FFF3E0;border-color:#F0C36D;color:#8A5A00;':bs);
   bt('💰 Custos',function(){abrirCustos(exId);});
   bt('⛽ Abastecer',function(){abrirAbastecimento(exId);});
   bt('🗺️ Ver no mapa',function(){verExcursaoMapa(exId);});
