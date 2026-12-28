@@ -1124,7 +1124,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
     <div class="sub">Seu diário de viagens</div>
   </div>
   <div id="appBloq" onclick="bloquearTela()" title="Bloquear a tela para não tocar sem querer" style="cursor:pointer;margin-left:auto;align-self:center;font-size:.8rem;font-weight:800;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">🔒</div>
-  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:8px;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v29</div>
+  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:8px;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v30</div>
 </div>
 <div id="tripBanner" onclick="abrirViagemAtiva()">
   🟢 <span id="tripBannerNome">Trecho em andamento</span> — toque para continuar
@@ -3837,8 +3837,8 @@ function renderMochilaDiario(box,exId){
       var sim=r.qtdUsada!=null&&r.qtdUsada>=r.qtd, nao=r.qtdUsada===0;
       var parcial=r.qtdUsada!=null&&!sim&&!nao;
       var row=document.createElement('div');
-      row.style.cssText='display:flex;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid var(--bdr);flex-wrap:wrap;';
-      var nm=document.createElement('div');nm.style.cssText='flex:1 1 110px;font-size:.82rem;font-weight:700;color:var(--t1);';
+      row.style.cssText='display:flex;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--bdr);flex-wrap:wrap;';
+      var nm=document.createElement('div');nm.style.cssText='flex:1 1 100%;font-size:.82rem;font-weight:700;color:var(--t1);';
       nm.textContent=t.ic+' '+t.nome+' ×'+r.qtd;
       row.appendChild(nm);
       function b(txt,on,cor,fn){var x=document.createElement('button');x.type='button';x.textContent=txt;
