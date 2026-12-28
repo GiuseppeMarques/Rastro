@@ -1124,7 +1124,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
     <div class="sub">Seu diário de viagens</div>
   </div>
   <div id="appBloq" onclick="bloquearTela()" title="Bloquear a tela para não tocar sem querer" style="cursor:pointer;margin-left:auto;align-self:center;font-size:.8rem;font-weight:800;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">🔒</div>
-  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:8px;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v24</div>
+  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:8px;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v25</div>
 </div>
 <div id="tripBanner" onclick="abrirViagemAtiva()">
   🟢 <span id="tripBannerNome">Trecho em andamento</span> — toque para continuar
@@ -3575,6 +3575,91 @@ function criarCardTrecho(v,dentroViagem){
   wrap.appendChild(btnShare);
   return wrap;
 }
+var mochilasAbertas={}; // exId -> true/false
+function diarioMochilaUso(exId,rid,modo){
+  mochilaViagemId=exId;mochilasAbertas[exId]=true;
+  var r=db.roupas.find(function(x){return x.id===rid;});if(!r)return;
+  r.qtdUsada=(modo==='sim')?r.qtd:0;
+  sincronizarHistoricoMochila();salvarDb();renderDiario();
+}
+function diarioMochilaQtd(exId,rid,v){mochilaViagemId=exId;mochilasAbertas[exId]=true;setUsoRoupa(rid,v);renderDiario();}
+function diarioMochilaAdd(exId){
+  mochilaViagemId=exId;
+  var t=document.getElementById('dmTipo_'+exId),q=document.getElementById('dmQtd_'+exId);if(!t)return;
+  var tipo=t.value,qtd=parseInt(q.value,10)||1;
+  var ex=db.roupas.find(function(r){return r.viagemId===exId&&r.tipo===tipo;});
+  if(ex)ex.qtd+=qtd;else db.roupas.push({id:uid(),viagemId:exId,tipo:tipo,qtd:qtd,qtdUsada:null});
+  sincronizarHistoricoMochila();salvarDb();mochilasAbertas[exId]=true;renderDiario();
+  toast('Peça adicionada à mochila 🎒');
+}
+function diarioMochilaTudo(exId){mochilaViagemId=exId;mochilasAbertas[exId]=true;usarTudoMochila();renderDiario();}
+function diarioMochilaRemover(exId,rid){
+  if(!confirm('Tirar esta peça da mochila?'))return;
+  mochilaViagemId=exId;removerRoupa(rid);renderDiario();mochilasAbertas[exId]=true;
+}
+function renderMochilaDiario(box,exId){
+  var itens=db.roupas.filter(function(r){return r.viagemId===exId;});
+  var uso=usoMochilaInfo(exId);
+  var aberta=mochilasAbertas[exId]!==undefined?mochilasAbertas[exId]:uso.pend;
+  var wrap=document.createElement('div');
+  wrap.style.cssText='margin-top:10px;border:1.5px solid var(--bdr);border-radius:12px;overflow:hidden;';
+  var h=document.createElement('div');
+  h.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:var(--bg);cursor:pointer;';
+  var tot=itens.reduce(function(a,r){return a+r.qtd;},0);
+  h.innerHTML='<div style="font-size:.82rem;font-weight:800;color:var(--t1);">🎒 Mochila · '+(itens.length?itens.length+' tipo'+(itens.length!==1?'s':'')+', '+tot+' peça'+(tot!==1?'s':''):'vazia')+'</div><div style="font-size:.72rem;color:var(--t3);">'+uso.txt.replace('🎒 ','')+' '+(aberta?'▾':'▸')+'</div>';
+  h.addEventListener('click',function(){mochilasAbertas[exId]=!aberta;renderDiario();});
+  wrap.appendChild(h);
+  if(aberta){
+    var corpo=document.createElement('div');corpo.style.cssText='padding:8px 10px;';
+    if(!itens.length){corpo.innerHTML='<div style="font-size:.78rem;color:var(--t3);padding:6px 2px;">Nenhuma peça. Adicione abaixo o que você levou.</div>';}
+    itens.forEach(function(r){
+      var t=TIPOS_ROUPA[r.tipo]||{ic:'🗂️',nome:r.tipo};
+      var sim=r.qtdUsada!=null&&r.qtdUsada>=r.qtd, nao=r.qtdUsada===0;
+      var parcial=r.qtdUsada!=null&&!sim&&!nao;
+      var row=document.createElement('div');
+      row.style.cssText='display:flex;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid var(--bdr);flex-wrap:wrap;';
+      var nm=document.createElement('div');nm.style.cssText='flex:1 1 110px;font-size:.82rem;font-weight:700;color:var(--t1);';
+      nm.textContent=t.ic+' '+t.nome+' ×'+r.qtd;
+      row.appendChild(nm);
+      function b(txt,on,cor,fn){var x=document.createElement('button');x.type='button';x.textContent=txt;
+        x.style.cssText='padding:8px 10px;border-radius:9px;font-size:.74rem;font-weight:800;cursor:pointer;border:1.5px solid '+(on?cor:'var(--bdr)')+';background:'+(on?cor:'#fff')+';color:'+(on?'#fff':'var(--t2)')+';';
+        x.addEventListener('click',function(e){e.stopPropagation();fn();});row.appendChild(x);}
+      b('✔ Usei',sim,'#2D6A4F',function(){diarioMochilaUso(exId,r.id,'sim');});
+      b('✖ Não usei',nao,'#C1502F',function(){diarioMochilaUso(exId,r.id,'nao');});
+      if(r.qtd>1){
+        var inp=document.createElement('input');inp.type='number';inp.min='0';inp.max=String(r.qtd);inp.placeholder='qtas';
+        inp.value=parcial?r.qtdUsada:'';inp.title='Quantas usou';
+        inp.style.cssText='width:50px;padding:7px 4px;border:1.5px solid '+(parcial?'#E9A23B':'var(--bdr)')+';border-radius:9px;font-size:.78rem;text-align:center;';
+        inp.addEventListener('change',function(e){diarioMochilaQtd(exId,r.id,e.target.value);});
+        row.appendChild(inp);
+      }
+      var rm=document.createElement('button');rm.type='button';rm.textContent='🗑️';rm.style.cssText='background:none;border:none;font-size:1rem;cursor:pointer;';
+      rm.addEventListener('click',function(e){e.stopPropagation();diarioMochilaRemover(exId,r.id);});
+      row.appendChild(rm);
+      corpo.appendChild(row);
+    });
+    // adicionar peça comprada/esquecida
+    var add=document.createElement('div');add.style.cssText='display:flex;gap:6px;margin-top:10px;align-items:center;';
+    var sel=document.createElement('select');sel.id='dmTipo_'+exId;sel.className='inp';sel.style.cssText='flex:1;padding:8px;min-width:0;';
+    Object.keys(TIPOS_ROUPA).forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=TIPOS_ROUPA[k].ic+' '+TIPOS_ROUPA[k].nome;sel.appendChild(o);});
+    var q=document.createElement('input');q.type='number';q.min='1';q.value='1';q.id='dmQtd_'+exId;q.className='inp';q.style.cssText='width:56px;padding:8px 4px;text-align:center;';
+    var ab=document.createElement('button');ab.type='button';ab.textContent='＋ Peça';ab.style.cssText='padding:9px 12px;border-radius:9px;border:none;background:#E76F51;color:#fff;font-weight:800;font-size:.78rem;cursor:pointer;';
+    ab.addEventListener('click',function(e){e.stopPropagation();diarioMochilaAdd(exId);});
+    add.appendChild(sel);add.appendChild(q);add.appendChild(ab);
+    corpo.appendChild(add);
+    if(itens.length){
+      var tudo=document.createElement('button');tudo.type='button';tudo.textContent='✔ Usei tudo que levei';
+      tudo.style.cssText='width:100%;margin-top:8px;padding:9px;border-radius:9px;border:1.5px solid var(--bdr);background:#fff;font-size:.78rem;font-weight:700;color:var(--t2);cursor:pointer;';
+      tudo.addEventListener('click',function(e){e.stopPropagation();diarioMochilaTudo(exId);});
+      corpo.appendChild(tudo);
+    }
+    var tp=document.createElement('div');tp.style.cssText='font-size:.66rem;color:var(--t3);margin-top:8px;';
+    tp.textContent='O que você marcar como usado alimenta as sugestões das próximas mochilas.';
+    corpo.appendChild(tp);
+    wrap.appendChild(corpo);
+  }
+  box.appendChild(wrap);
+}
 var viagensAbertas={}; // exId -> true/false (a viagem ativa abre sozinha)
 function usoMochilaInfo(exId){
   var it=db.roupas.filter(function(r){return r.viagemId===exId;});
@@ -3621,6 +3706,7 @@ function renderBlocoExcursao(container,ex,exId,trechos){
   bt('⛽ Abastecer',function(){abrirAbastecimento(exId);});
   bt('🗺️ Ver no mapa',function(){verExcursaoMapa(exId);});
   box.appendChild(ac);
+  renderMochilaDiario(box,exId);
   var tg=document.createElement('button');tg.type='button';
   tg.textContent=(aberta?'▾ Esconder percursos':'▸ Ver percursos ('+trechos.length+')');
   tg.style.cssText='width:100%;margin-top:8px;padding:11px;background:#E76F51;border:none;border-radius:10px;color:#fff;font-size:.85rem;font-weight:800;cursor:pointer;';
