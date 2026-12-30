@@ -2,7 +2,7 @@
 // pra o mapa funcionar mesmo sem internet depois da primeira visita.
 // Os blocos (tiles) do mapa NÃO passam por aqui — o app cuida deles
 // direto via IndexedDB (ver módulo "MAPA OFFLINE" no HTML).
-var CACHE_NAME = 'rastro-shell-v31';
+var CACHE_NAME = 'rastro-shell-v32';
 var PRECACHE_URLS = []; // Leaflet e o leitor do mapa agora vão embutidos no próprio HTML
 
 self.addEventListener('install', function (event) {
@@ -24,7 +24,7 @@ self.addEventListener('activate', function (event) {
   self.clients.claim();
   event.waitUntil(
     caches.keys().then(function (names) {
-      return Promise.all(names.filter(function (n) { return n !== CACHE_NAME; })
+      return Promise.all(names.filter(function (n) { return n.indexOf('rastro-') === 0 && n !== CACHE_NAME; })
         .map(function (n) { return caches.delete(n); }));
     })
   );

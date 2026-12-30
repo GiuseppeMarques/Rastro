@@ -718,7 +718,7 @@ function atualizarApp(silencioso){
     var rs=navigator.serviceWorker&&navigator.serviceWorker.getRegistrations?navigator.serviceWorker.getRegistrations():Promise.resolve([]);
     rs.then(function(l){return Promise.all(l.map(function(r){return r.unregister();}));})
       .then(function(){return window.caches?caches.keys():[];})
-      .then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k);}));})
+      .then(function(ks){return Promise.all(ks.filter(function(k){return k.indexOf('rastro-')===0;}).map(function(k){return caches.delete(k);}));})
       .then(function(){toast('Atualizando para '+nova+'…');setTimeout(function(){location.replace(location.pathname+'?v='+nova.slice(1)+'-'+Date.now());},500);});
   }).catch(function(){if(!silencioso)toast('Sem internet para buscar a atualização');});
 }
@@ -1124,7 +1124,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
     <div class="sub">Seu diário de viagens</div>
   </div>
   <div id="appBloq" onclick="bloquearTela()" title="Bloquear a tela para não tocar sem querer" style="cursor:pointer;margin-left:auto;align-self:center;font-size:.8rem;font-weight:800;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">🔒</div>
-  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:8px;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v31</div>
+  <div id="appVersao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer;margin-left:8px;align-self:center;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:3px 9px;border-radius:10px;">v32</div>
 </div>
 <div id="tripBanner" onclick="abrirViagemAtiva()">
   🟢 <span id="tripBannerNome">Trecho em andamento</span> — toque para continuar
@@ -1526,6 +1526,7 @@ body{background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSyst
         </select>
       </div>
       <div class="fg"><label class="lbl">Valor (R$)</label><input type="number" step="0.01" class="inp" id="custoValor" placeholder="0,00"></div>
+      <div class="fg"><label class="lbl">Data</label><input type="date" class="inp" id="custoData"></div>
       <button class="btn btn-pri" style="margin-bottom:14px;" onclick="addCusto()">Adicionar ＋</button>
       <div id="custosLista"></div>
     </div>
@@ -4108,11 +4109,40 @@ function excluirViagem(){
 
 // ══ CUSTOS DA VIAGEM ═════════════════════════════════════════
 var CUSTO_CATS={combustivel:'⛽ Combustível',alimentacao:'🍽️ Alimentação',hospedagem:'🛏️ Hospedagem',pedagio:'🛣️ Pedágio',manutencao:'🔧 Manutenção',outro:'🗂️ Outro'};
+function hojeISO(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+// ── PONTE COM O APP FINANCEIRO (mesmo celular e navegador, sem internet) ──
+// O Financeiro lê os custos direto de rastro_v1 e nunca grava lá: deixa os pedidos nesta fila, e o Rastro aplica.
+var PONTE_KEY='rastro_fila_financeiro_v1';
+function receberDoFinanceiro(){
+  var fila;try{fila=JSON.parse(localStorage.getItem(PONTE_KEY)||'[]');}catch(e){fila=[];}
+  if(!Array.isArray(fila)||!fila.length)return;
+  var feitos={};
+  fila.forEach(function(p){
+    if(!p||!p.pid)return;feitos[p.pid]=1;
+    var ex=db.excursoes.find(function(x){return x.id===p.viagemId;});
+    if(p.op==='add'&&ex&&p.custo&&p.custo.valor>0&&!db.custos.some(function(c){return c.id===p.custo.id;}))
+      db.custos.push({id:p.custo.id,viagemId:ex.id,desc:String(p.custo.desc||''),cat:CUSTO_CATS[p.custo.cat]?p.custo.cat:'outro',valor:Number(p.custo.valor),data:p.custo.data||null,criadoEm:p.custo.criadoEm||Date.now(),origem:'financeiro'});
+    else if(p.op==='del')db.custos=db.custos.filter(function(c){return c.id!==p.id;});
+    else if(p.op==='orc'&&ex){ex.orcamento={total:p.total>0?Number(p.total):null,cats:(ex.orcamento&&ex.orcamento.cats)||{}};if(!(p.total>0))ex.custoPrevisto='';}
+  });
+  salvarDb();
+  try{
+    // só tira da fila se os dados ficaram mesmo gravados
+    var g=JSON.parse(localStorage.getItem(DB_KEY)||'{}');
+    if((g.custos||[]).length!==db.custos.length)return;
+    var resto=JSON.parse(localStorage.getItem(PONTE_KEY)||'[]').filter(function(p){return p&&p.pid&&!feitos[p.pid];});
+    if(resto.length)localStorage.setItem(PONTE_KEY,JSON.stringify(resto));else localStorage.removeItem(PONTE_KEY);
+  }catch(e){}
+  try{renderTrilha();renderDiario();if(document.getElementById('ovCustos').classList.contains('on'))renderCustos();}catch(e){}
+}
+window.addEventListener('storage',function(e){if(e.key===PONTE_KEY&&e.newValue)receberDoFinanceiro();});
+document.addEventListener('visibilitychange',function(){if(!document.hidden)receberDoFinanceiro();});
 function abrirCustos(viagemId){
   if(!viagemId){toast('Salve a viagem antes de registrar custos');return;}
   custosViagemId=viagemId;
   document.getElementById('custoDesc').value='';
   document.getElementById('custoValor').value='';
+  document.getElementById('custoData').value=hojeISO();
   renderCustos();
   abrirModal('ovCustos');
 }
@@ -4120,7 +4150,7 @@ function addCusto(){
   var desc=document.getElementById('custoDesc').value.trim();
   var valor=parseFloat(document.getElementById('custoValor').value)||0;
   if(!desc||valor<=0){toast('Preencha descrição e valor');return;}
-  db.custos.push({id:uid(),viagemId:custosViagemId,desc:desc,cat:document.getElementById('custoCat').value,valor:valor});
+  db.custos.push({id:uid(),viagemId:custosViagemId,desc:desc,cat:document.getElementById('custoCat').value,valor:valor,data:document.getElementById('custoData').value||hojeISO(),criadoEm:Date.now()});
   salvarDb();
   document.getElementById('custoDesc').value='';document.getElementById('custoValor').value='';
   renderCustos();
@@ -4138,7 +4168,7 @@ function renderCustos(){
   if(!itens.length){el.innerHTML='<div style="padding:12px;font-size:.82rem;color:var(--t3);">Nenhum custo registrado ainda.</div>';return;}
   itens.forEach(function(c){
     var row=document.createElement('div');row.className='ponto-row';
-    row.innerHTML='<div class="ponto-info"><div class="nome">'+(CUSTO_CATS[c.cat]||c.cat)+' — '+escH(c.desc)+'</div><div class="coords">R$ '+c.valor.toFixed(2).replace('.',',')+'</div></div>';
+    row.innerHTML='<div class="ponto-info"><div class="nome">'+(CUSTO_CATS[c.cat]||c.cat)+' — '+escH(c.desc)+'</div><div class="coords">R$ '+c.valor.toFixed(2).replace('.',',')+(c.data?' · '+c.data.split('-').reverse().join('/'):'')+(c.origem==='financeiro'?' · pelo Financeiro':'')+'</div></div>';
     var btn=document.createElement('button');btn.className='edit-btn';btn.textContent='🗑️';
     btn.addEventListener('click',(function(id){return function(){removerCusto(id);};})(c.id));
     row.appendChild(btn);el.appendChild(row);
@@ -4177,7 +4207,7 @@ function addAbastecimento(){
   var a={id:uid(),grupoId:abastGrupoId,dt:new Date().toISOString(),posto:posto,combustivel:combustivel,
     litros:litros,preco:preco,valor:valor,odometro:odometro,obs:obs,custoVinculadoId:null};
   // Gera automaticamente um registro no módulo de Custos, vinculado, pra não duplicar lançamento manual
-  var custo={id:uid(),viagemId:abastGrupoId,desc:'Abastecimento'+(posto?' — '+posto:'')+' ('+litros.toFixed(1)+'L)',cat:'combustivel',valor:valor};
+  var custo={id:uid(),viagemId:abastGrupoId,desc:'Abastecimento'+(posto?' — '+posto:'')+' ('+litros.toFixed(1)+'L)',cat:'combustivel',valor:valor,data:hojeISO(),criadoEm:Date.now()};
   db.custos.push(custo);
   a.custoVinculadoId=custo.id;
   db.abastecimentos.push(a);
@@ -4464,6 +4494,7 @@ function renderMochila(){
 carregarDb();
 restaurarExcursaoAtiva();
 restaurarViagemAtiva();
+receberDoFinanceiro();
 (function(){var c=document.getElementById("chkTelaAcesa");if(c)c.checked=telaAcesaLigada();})();
 renderPontos();
 // Banner de viagem ativa (recuperar do localStorage se houver)
