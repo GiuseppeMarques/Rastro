@@ -2,7 +2,7 @@
 // pra o mapa funcionar mesmo sem internet depois da primeira visita.
 // Os blocos (tiles) do mapa NÃO passam por aqui — o app cuida deles
 // direto via IndexedDB (ver módulo "MAPA OFFLINE" no HTML).
-var CACHE_NAME = 'rastro-shell-v32';
+var CACHE_NAME = 'rastro-shell-v33';
 var PRECACHE_URLS = ['./rastro-diario-navegacao-excursoes-offline.html']; // guarda a página já na primeira abertura (Leaflet e leitor do mapa vão embutidos nela)
 
 self.addEventListener('install', function (event) {
